@@ -1,0 +1,52 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/CLMNTGQ/lazysota/internal/feeds"
+	"github.com/CLMNTGQ/lazysota/internal/tui"
+)
+
+func main() {
+	os.Exit(run())
+}
+
+func run() int {
+	language := flag.String("lang", "en", "interface language (en or fr)")
+	profilePath := flag.String("profile", "", "path to a JSON profile (defaults to the built-in AI profile)")
+	flag.Parse()
+
+	locale, valid := tui.NormalizeLanguage(*language)
+	if !valid {
+		fmt.Fprintf(os.Stderr, "Unsupported language %q. Use en or fr.\n", *language)
+		return 2
+	}
+	profile, err := feeds.LoadProfile(*profilePath)
+	if err != nil {
+		reportError(locale, "Could not load profile", "Impossible de charger le profil", err)
+		return 1
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	program := tea.NewProgram(tui.New(ctx, profile, locale), tea.WithAltScreen(), tea.WithContext(ctx))
+	if _, err := program.Run(); err != nil && ctx.Err() == nil {
+		reportError(locale, "Could not start LazySOTA", "Impossible de lancer LazySOTA", err)
+		return 1
+	}
+	return 0
+}
+
+func reportError(locale, english, french string, err error) {
+	label := english
+	if locale == "fr" {
+		label = french
+	}
+	fmt.Fprintf(os.Stderr, "%s: %v\n", label, err)
+}
