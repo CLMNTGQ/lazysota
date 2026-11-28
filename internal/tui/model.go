@@ -96,6 +96,9 @@ type model struct {
 	helpOffset     int
 	sourceManager  sourceManager
 	refreshPending bool
+	articleRead    articleRead
+	articleGroup   string
+	articleIndex   int
 }
 
 func New(ctx context.Context, profile feeds.Profile, locale, version string, overrideTopics bool) tea.Model {
@@ -125,6 +128,17 @@ func (m model) refresh() tea.Msg {
 type browserResult struct{ err error }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	if load := next.prepareArticle(); load != nil {
+		if cmd != nil {
+			return next, tea.Batch(cmd, load)
+		}
+		return next, load
+	}
+	return next, cmd
+}
+
+func (m model) update(msg tea.Msg) (model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		wasSplit := m.splitLayout()
@@ -134,6 +148,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.scroll = 0
 	case feeds.Result:
+		previousArticle, _, _ := m.detailsEntry()
 		m.snapshot, m.failed, m.feedCount, m.refreshing = msg.Snapshot, msg.Failed, msg.Total, false
 		if msg.Total > 0 {
 			m.cacheError = m.cachePath == "" || msg.CacheError != nil
@@ -144,11 +159,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			})
 		}
 		m.reloadLists()
-		m.resetReading()
+		currentArticle, _, _ := m.detailsEntry()
+		if !m.detailsVisible() || feeds.ArticleKey(previousArticle) != feeds.ArticleKey(currentArticle) {
+			m.resetReading()
+		}
 		if m.refreshPending {
 			m.refreshPending, m.refreshing = false, true
 			return m, m.refresh
 		}
+	case articleLoaded:
+		m.receiveArticle(msg)
 	case sourceDiscovery:
 		m.finishDiscovery(msg)
 	case browserResult:
@@ -216,6 +236,22 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.move(-1)
 		case "down", "j":
 			m.move(1)
+		case "[", "]":
+			if m.detailsVisible() {
+				m.cycleArticle(key)
+			}
+		case "R":
+			if m.detailsVisible() {
+				m.articleRead.retry = true
+				m.scroll = 0
+			}
+		case "home", "end":
+			if m.detailsVisible() {
+				m.scroll = 0
+				if key == "end" {
+					m.scrollDetail(len(m.detailLines(m.detailWidth())))
+				}
+			}
 		case "pgup":
 			m.scrollDetail(-m.panelRows())
 		case "pgdown":
@@ -306,6 +342,9 @@ func (m model) entryLink(key string) string {
 	entry, ok := m.current()
 	if !ok {
 		return ""
+	}
+	if m.detailsVisible() {
+		entry, _, _ = m.detailsEntry()
 	}
 	if key == "o" {
 		if m.tab == sourcesTab && (m.splitLayout() || m.detailOnly) {

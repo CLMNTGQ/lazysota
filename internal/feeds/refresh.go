@@ -28,6 +28,7 @@ const (
 
 type Item struct {
 	Title      string
+	Body       string `json:",omitempty"`
 	Excerpt    string
 	URL        string
 	Date       time.Time
@@ -215,6 +216,9 @@ func feedItems(feed *gofeed.Feed, source Source) ([]Item, error) {
 		if item.Excerpt == "" {
 			item.Excerpt = plainText(raw.Content)
 		}
+		if raw.Content != "" {
+			item.Body = feedBody(raw.Content)
+		}
 		if raw.PublishedParsed != nil {
 			item.Date = *raw.PublishedParsed
 		} else if raw.UpdatedParsed != nil {
@@ -374,7 +378,7 @@ func SafeText(value string) string {
 	return strings.Join(strings.Fields(value), " ")
 }
 
-func saveCache(path string, snapshot Snapshot) error {
+func saveCache(path string, value any) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -384,7 +388,7 @@ func saveCache(path string, snapshot Snapshot) error {
 		return err
 	}
 	defer os.Remove(temp.Name())
-	writeErr := json.NewEncoder(temp).Encode(snapshot)
+	writeErr := json.NewEncoder(temp).Encode(value)
 	closeErr := temp.Close()
 	if writeErr != nil {
 		return writeErr

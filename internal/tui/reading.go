@@ -15,6 +15,10 @@ func (m model) detailLines(width int) []string {
 	if !ok {
 		return wrap(words.selectItem, width)
 	}
+	sourceIndex, count := 0, 1
+	if m.tab == detailsTab {
+		entry, sourceIndex, count = m.detailsEntry()
+	}
 	lines := wrap(feeds.SafeText(entry.Title), width)
 	for i, line := range lines {
 		lines[i] = heading.Render(line)
@@ -22,7 +26,10 @@ func (m model) detailLines(width int) []string {
 	lines = append(lines, "")
 	switch m.tab {
 	case detailsTab:
-		return append(lines, detailsLines(entry, words, width)...)
+		if count > 1 {
+			lines = append(lines, wrap(fmt.Sprintf(words.articlePosition, sourceIndex+1, count), width)...)
+		}
+		return append(lines, m.articleDetails(entry, words, width)...)
 	case sourcesTab:
 		links, _ := m.sourceLines(entry, words, width)
 		return append(lines, links...)
@@ -157,51 +164,68 @@ func lastRune(value string) rune {
 	return r
 }
 
-func detailsLines(entry feeds.Entry, words language, width int) []string {
+func (m model) articleDetails(article feeds.Entry, words language, width int) []string {
 	var lines []string
 	add := func(text string) { lines = append(lines, wrap(text, width)...) }
-	for i, article := range append([]feeds.Entry{entry}, entry.Coverage...) {
-		if i > 0 {
-			lines = append(lines, "")
-			add(feeds.SafeText(article.Title))
-		}
-		add(feeds.SafeText(article.Source.Name))
-		if !article.Date.IsZero() {
-			add(fmt.Sprintf(words.published, article.Date.UTC().Format("2006-01-02")))
-		}
-		if paper := article.Paper; paper != nil {
-			meta := words.preprint
-			if paper.Version > 0 {
-				meta += " · " + fmt.Sprintf(words.revision, paper.Version)
-				if !paper.Updated.IsZero() && paper.Version > 1 {
-					meta += " · " + paper.Updated.UTC().Format("2006-01-02")
-				}
-			}
-			add(meta)
-			if len(paper.Authors) > 0 {
-				add(words.authors + " · " + feeds.SafeText(paper.AuthorsSource))
-				add(feeds.SafeText(strings.Join(paper.Authors, ", ")))
-			}
-			if len(paper.Categories) > 0 {
-				add(words.subjects + " · " + feeds.SafeText(strings.Join(paper.Categories, ", ")))
-			}
-			if paper.HuggingFace != nil {
-				add(fmt.Sprintf(words.hfFeatured, paper.HuggingFace.Votes))
-			}
-			if paper.AbstractSource != "" && article.Excerpt != "" {
-				add(words.abstract + " · " + feeds.SafeText(paper.AbstractSource))
+	add(feeds.SafeText(article.Source.Name))
+	if !article.Date.IsZero() {
+		add(fmt.Sprintf(words.published, article.Date.UTC().Format("2006-01-02")))
+	}
+	if paper := article.Paper; paper != nil {
+		meta := words.preprint
+		if paper.Version > 0 {
+			meta += " · " + fmt.Sprintf(words.revision, paper.Version)
+			if !paper.Updated.IsZero() && paper.Version > 1 {
+				meta += " · " + paper.Updated.UTC().Format("2006-01-02")
 			}
 		}
-		if len(article.Matches) > 0 {
-			add(words.matches + " · " + feeds.SafeText(strings.Join(article.Matches, ", ")))
+		add(meta)
+		if len(paper.Authors) > 0 {
+			add(words.authors + " · " + feeds.SafeText(paper.AuthorsSource))
+			add(feeds.SafeText(strings.Join(paper.Authors, ", ")))
+		}
+		if len(paper.Categories) > 0 {
+			add(words.subjects + " · " + feeds.SafeText(strings.Join(paper.Categories, ", ")))
+		}
+		if paper.HuggingFace != nil {
+			add(fmt.Sprintf(words.hfFeatured, paper.HuggingFace.Votes))
+		}
+	}
+	if len(article.Matches) > 0 {
+		add(words.matches + " · " + feeds.SafeText(strings.Join(article.Matches, ", ")))
+	}
+	lines = append(lines, "")
+
+	state := m.articleRead
+	if state.key == feeds.ArticleKey(article) && state.doc.Text != "" {
+		switch state.doc.Format {
+		case "pdf":
+			add(words.pdfText)
+		case "feed":
+			add(words.feedText)
+		default:
+			add(words.publicationText)
 		}
 		lines = append(lines, "")
-		excerpt := feeds.SafeText(article.Excerpt)
-		if excerpt == "" {
-			excerpt = words.noExcerpt
-		}
-		add(excerpt)
+		return append(lines, state.lines...)
 	}
+	if state.key == feeds.ArticleKey(article) {
+		if state.busy {
+			add(words.articleLoading)
+		} else if state.failed {
+			add(words.articleUnavailable)
+		}
+		lines = append(lines, "")
+	}
+	excerpt := feeds.SafeText(article.Excerpt)
+	if excerpt == "" {
+		excerpt = words.noExcerpt
+	} else if article.Paper != nil && article.Paper.AbstractSource != "" {
+		add(words.abstract + " · " + feeds.SafeText(article.Paper.AbstractSource))
+	} else {
+		add(words.sourceExcerpt)
+	}
+	add(excerpt)
 	return lines
 }
 

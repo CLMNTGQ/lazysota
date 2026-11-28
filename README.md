@@ -52,7 +52,7 @@ The dashboard shows four independently navigable lists on the left and a reading
 | Technology | Updates from technical sources |
 | Papers | Research papers in the selected Recent, Trending, or For you view |
 
-The reading pane has three tabs. **TL;DR** shows up to six keywords above short excerpts attributed to their sources. It uses feed tags or Hugging Face keywords when available and extracts terms from the title and excerpt otherwise. **Details** shows the full feed excerpt or abstract and available metadata. **Sources** provides links to the original coverage and, where available, the PDF, DOI, code, project, and discussion.
+The reading pane has three tabs. **TL;DR** shows up to six keywords above short excerpts attributed to their sources. It uses feed tags or Hugging Face keywords when available and extracts terms from the title and excerpt otherwise. **Details** loads publication text on demand, with headings, paragraphs and code blocks where available. arXiv papers use public HTML where available and can fall back to PDF text. Text loaded from a publication is cached locally. PDF extraction uses Poppler’s `pdftotext`, which Homebrew installs with LazySOTA. If only feed material is available, the panel labels it and keeps the original link. **Sources** provides links to the original coverage and, where available, the PDF, DOI, code, project, and discussion.
 
 ## Keyboard shortcuts
 
@@ -64,6 +64,9 @@ The reading pane has three tabs. **TL;DR** shows up to six keywords above short 
 | `←` / `→` | Switch between TL;DR, Details, and Sources |
 | `Enter` / `Esc` | Open or close the reading pane on a narrow terminal |
 | `Page Up` / `Page Down` | Scroll through the detail view |
+| `Home` / `End` | Go to the start or end of a publication in Details |
+| `[` / `]` | Change publications in a grouped briefing entry in Details |
+| `R` | Reload the publication text in Details |
 | `S` | Open the source manager for the active profile |
 | `s` | Select the next link in Sources |
 | `o` | Open the selected source link or the current article in your browser |
