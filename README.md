@@ -40,7 +40,7 @@ lazysota
 
 ## Dashboard
 
-The dashboard shows four independently navigable lists on the left and a reading pane on the right. Each list remembers its selection. Narrow terminals show one list at a time with a full-screen reading pane.
+The dashboard shows four independently navigable lists on the left and a reading pane on the right. Each list remembers its selection. The side-by-side layout fits terminals of at least 72 columns by 19 rows. Smaller terminals stack all four lists and open a full-screen reading pane with `Enter`.
 
 | List | Content |
 | --- | --- |

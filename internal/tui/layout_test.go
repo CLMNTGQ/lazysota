@@ -81,13 +81,22 @@ func TestDashboardKeepsTileSelectionsAndReadingTabs(t *testing.T) {
 
 func TestDashboardFitsTerminalAndOpensCompactReading(t *testing.T) {
 	m := testDashboard()
-	for _, size := range [][2]int{{122, 28}, {90, 19}, {89, 24}, {110, 18}, {80, 22}, {25, 10}} {
+	for _, size := range [][2]int{{122, 28}, {80, 24}, {72, 19}, {71, 19}, {110, 18}, {60, 24}, {60, 14}, {25, 9}} {
 		m.width, m.height = size[0], size[1]
 		for _, locale := range []string{"en", "fr"} {
 			m.locale = locale
 			for _, reading := range []bool{false, true} {
 				m.detailOnly = reading
-				lines := strings.Split(m.View(), "\n")
+				view := m.View()
+				if !reading || m.splitLayout() {
+					screen := ansi.Strip(view)
+					for i, label := range languages[locale].categories {
+						if !strings.Contains(screen, fmt.Sprintf("%d %s", i+1, label)) {
+							t.Fatalf("%v %s layout is missing tile %q", size, locale, label)
+						}
+					}
+				}
+				lines := strings.Split(view, "\n")
 				if len(lines) != m.height {
 					t.Fatalf("%v %s layout has %d rows", size, locale, len(lines))
 				}
@@ -100,13 +109,21 @@ func TestDashboardFitsTerminalAndOpensCompactReading(t *testing.T) {
 		}
 	}
 
-	m.width, m.height, m.locale, m.detailOnly = 80, 22, "en", false
+	m.width, m.height, m.locale, m.detailOnly = 80, 24, "en", false
+	if !m.splitLayout() || !strings.Contains(ansi.Strip(m.View()), "TL;DR") {
+		t.Fatal("an 80x24 terminal must show the dashboard and reading pane together")
+	}
+	resized, _ := m.Update(tea.WindowSizeMsg{Width: 60, Height: 24})
+	m = resized.(model)
+	if strings.Contains(ansi.Strip(m.View()), "TL;DR") {
+		t.Fatal("a narrow terminal must show the dashboard before opening a reading pane")
+	}
 	m = press(m, tea.KeyMsg{Type: tea.KeyEnter})
 	if !m.detailOnly || !strings.Contains(m.View(), "Source excerpt") {
 		t.Fatal("Enter must open the reading pane on a compact terminal")
 	}
 	m = press(m, tea.KeyMsg{Type: tea.KeyEsc})
 	if m.detailOnly {
-		t.Fatal("Esc must return to the compact list")
+		t.Fatal("Esc must return to the compact dashboard")
 	}
 }

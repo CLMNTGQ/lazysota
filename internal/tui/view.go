@@ -10,6 +10,11 @@ import (
 	"github.com/CLMNTGQ/lazysota/internal/feeds"
 )
 
+const (
+	splitMinWidth   = 72
+	framedMinHeight = 19
+)
+
 var (
 	accent   = lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Bold(true)
 	muted    = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
@@ -32,21 +37,19 @@ func (m model) View() string {
 	var content string
 	switch {
 	case m.splitLayout():
-		var tiles []string
-		for tile := range tileCount {
-			rows := m.tileRows(tile)
-			title := fmt.Sprintf("%d %s", tile+1, m.tileTitle(tile, words))
-			tiles = append(tiles, panel(title, m.itemLines(tile, words, m.leftWidth()-4, rows), m.leftWidth(), rows, tile == m.tile))
-		}
-		content = lipgloss.JoinHorizontal(lipgloss.Top, lipgloss.JoinVertical(lipgloss.Left, tiles...), m.readingPanel(words, m.width-m.leftWidth()))
+		width := m.leftWidth()
+		content = lipgloss.JoinHorizontal(lipgloss.Top, m.framedDashboard(words, width), m.readingPanel(words, m.width-width))
 	case m.detailOnly:
 		header += "  /  " + m.tileTitle(m.tile, words)
 		help = words.detailHelp
 		content = m.readingPanel(words, m.width)
 	default:
 		help = words.listHelp
-		rows := m.panelRows()
-		content = panel(m.tileTitle(m.tile, words), m.itemLines(m.tile, words, m.width-4, rows), m.width, rows, true)
+		if m.height >= framedMinHeight {
+			content = m.framedDashboard(words, m.width)
+		} else {
+			content = m.shortDashboard(words)
+		}
 	}
 
 	if m.tile == papersTile {
@@ -58,6 +61,35 @@ func (m model) View() string {
 		content,
 		muted.Render(ansi.Truncate(help, m.width, "…")),
 	}, "\n")
+}
+
+func (m model) framedDashboard(words language, width int) string {
+	tiles := make([]string, 0, tileCount)
+	for tile := range tileCount {
+		rows := m.tileRows(tile)
+		title := fmt.Sprintf("%d %s", tile+1, m.tileTitle(tile, words))
+		tiles = append(tiles, panel(title, m.itemLines(tile, words, width-4, rows), width, rows, tile == m.tile))
+	}
+	return lipgloss.JoinVertical(lipgloss.Left, tiles...)
+}
+
+func (m model) shortDashboard(words language) string {
+	lines := make([]string, 0, m.height-3)
+	for tile := range tileCount {
+		rows := m.sectionRows(tile)
+		title := fmt.Sprintf("%d %s", tile+1, m.tileTitle(tile, words))
+		items := m.itemLines(tile, words, m.width, m.tileRows(tile))
+		if rows == 1 {
+			lines = append(lines, ansi.Truncate(title+"  "+items[0], m.width, "…"))
+			continue
+		}
+		lines = append(lines, ansi.Truncate(title, m.width, "…"))
+		lines = append(lines, items...)
+		for i := len(items) + 1; i < rows; i++ {
+			lines = append(lines, "")
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (m model) status(words language) string {
@@ -84,7 +116,7 @@ func (m model) status(words language) string {
 }
 
 func (m model) splitLayout() bool {
-	return m.width >= 90 && m.height >= 19
+	return m.width >= splitMinWidth && m.height >= framedMinHeight
 }
 
 func (m model) leftWidth() int {
@@ -95,16 +127,24 @@ func (m model) panelRows() int {
 	return max(1, m.height-6)
 }
 
-func (m model) tileRows(tile int) int {
-	if !m.splitLayout() {
-		return m.panelRows()
+func (m model) sectionRows(tile int) int {
+	rows := m.height - 3
+	if m.height >= framedMinHeight {
+		rows -= tileCount * 3
 	}
-	rows := m.height - 3 - tileCount*3
 	extra := 0
 	if tile < rows%tileCount {
 		extra = 1
 	}
 	return rows/tileCount + extra
+}
+
+func (m model) tileRows(tile int) int {
+	rows := m.sectionRows(tile)
+	if m.height < framedMinHeight {
+		rows--
+	}
+	return max(1, rows)
 }
 
 func (m model) listRows(tile int) int {
