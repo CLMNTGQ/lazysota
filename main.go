@@ -13,7 +13,7 @@ import (
 	"github.com/CLMNTGQ/lazysota/internal/tui"
 )
 
-const version = "0.3.2"
+const version = "0.4.0"
 
 func main() {
 	os.Exit(run())
@@ -22,7 +22,7 @@ func main() {
 func run() int {
 	language := flag.String("lang", "en", "interface language (en or fr)")
 	profilePath := flag.String("profile", "", "path to a JSON profile (defaults to the built-in AI profile)")
-	topics := flag.String("topics", "", "comma-separated topics for the Papers / For you view")
+	topics := flag.String("topics", "", "comma-separated topics for this session")
 	showVersion := flag.Bool("version", false, "print the LazySOTA version")
 	flag.Parse()
 
@@ -45,15 +45,17 @@ func run() int {
 	if len(profile.Topics) == 0 {
 		profile.Topics = feeds.ParseTopics(os.Getenv("LAZYSOTA_TOPICS"))
 	}
+	var overrideTopics bool
 	flag.Visit(func(f *flag.Flag) {
 		if f.Name == "topics" {
 			profile.Topics = feeds.ParseTopics(*topics)
+			overrideTopics = true
 		}
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	program := tea.NewProgram(tui.New(ctx, profile, locale, version), tea.WithAltScreen(), tea.WithContext(ctx))
+	program := tea.NewProgram(tui.New(ctx, profile, locale, version, overrideTopics), tea.WithAltScreen(), tea.WithContext(ctx))
 	if _, err := program.Run(); err != nil && ctx.Err() == nil {
 		reportError(locale, "Could not start LazySOTA", "Impossible de lancer LazySOTA", err)
 		return 1

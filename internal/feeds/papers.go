@@ -230,7 +230,7 @@ func (s Snapshot) Papers(profile Profile, mode PaperMode) []Entry {
 	case Trending:
 		return trendingPapers(entries)
 	case ForYou:
-		return matchingPapers(entries, profile.Topics)
+		return MatchTopics(entries, profile.Topics)
 	default:
 		return entries
 	}
@@ -263,10 +263,16 @@ func trendingPapers(entries []Entry) []Entry {
 	return trending
 }
 
-func matchingPapers(entries []Entry, topics []string) []Entry {
+// MatchTopics keeps matching entries and ranks matches in titles above those in excerpts.
+func MatchTopics(entries []Entry, topics []string) []Entry {
 	for i, entry := range entries {
+		entries[i].Matches, entries[i].score = nil, 0
 		title := " " + topicWords(entry.Title) + " "
 		abstract := " " + topicWords(entry.Excerpt) + " "
+		for _, related := range entry.Coverage {
+			title += topicWords(related.Title) + " "
+			abstract += topicWords(related.Excerpt) + " "
+		}
 		for _, topic := range topics {
 			query := " " + topicWords(topic) + " "
 			switch {
@@ -283,4 +289,28 @@ func matchingPapers(entries []Entry, topics []string) []Entry {
 	entries = slices.DeleteFunc(entries, func(entry Entry) bool { return entry.score == 0 })
 	slices.SortStableFunc(entries, func(a, b Entry) int { return b.score - a.score })
 	return entries
+}
+
+// Search matches each query term against titles, excerpts and author names.
+func Search(entries []Entry, query string) []Entry {
+	terms := strings.Fields(topicWords(query))
+	if len(terms) == 0 {
+		return entries
+	}
+	return slices.DeleteFunc(entries, func(entry Entry) bool {
+		var text strings.Builder
+		for _, article := range append([]Entry{entry}, entry.Coverage...) {
+			text.WriteString(article.Title + " " + article.Excerpt + " ")
+			if article.Paper != nil {
+				text.WriteString(strings.Join(article.Paper.Authors, " ") + " ")
+			}
+		}
+		fields := topicWords(text.String())
+		for _, term := range terms {
+			if !strings.Contains(fields, term) {
+				return true
+			}
+		}
+		return false
+	})
 }

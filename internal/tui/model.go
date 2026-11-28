@@ -4,10 +4,12 @@ import (
 	"context"
 	"os/exec"
 	"runtime"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/CLMNTGQ/lazysota/internal/feeds"
+	"github.com/CLMNTGQ/lazysota/internal/reading"
 )
 
 const (
@@ -78,14 +80,35 @@ type model struct {
 	paperMode  feeds.PaperMode
 	cacheError bool
 	openError  bool
+
+	store          reading.Store
+	reading        reading.State
+	since          time.Time
+	newItems       [tileCount]int
+	readingError   bool
+	overrideTopics bool
+	filter         listFilter
+	topicsOnly     bool
+	query          string
+	editor         editorMode
+	draft          []rune
+	helpOpen       bool
+	helpOffset     int
 }
 
-func New(ctx context.Context, profile feeds.Profile, locale, version string) tea.Model {
+func New(ctx context.Context, profile feeds.Profile, locale, version string, overrideTopics bool) tea.Model {
 	path, pathErr := feeds.CachePath(profile)
 	snapshot, readErr := feeds.LoadCache(path)
+	store, stateErr := reading.ForProfile(path)
 	m := model{
 		ctx: ctx, profile: profile, locale: locale, version: version, cachePath: path, snapshot: snapshot,
 		refreshing: true, cacheError: pathErr != nil || readErr != nil,
+		store: store, readingError: stateErr != nil, overrideTopics: overrideTopics,
+	}
+	if stateErr == nil {
+		m.updateReading(func(state *reading.State) {
+			m.since = state.BeginVisit(snapshot.Entries(profile, ""), snapshot.LastSync, time.Now())
+		})
 	}
 	m.reloadLists()
 	return m
@@ -112,21 +135,50 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.snapshot, m.failed, m.feedCount, m.refreshing = msg.Snapshot, msg.Failed, msg.Total, false
 		if msg.Failed < msg.Total {
 			m.cacheError = m.cachePath == "" || msg.CacheError != nil
+			m.updateReading(func(state *reading.State) {
+				state.Observe(m.snapshot.Entries(m.profile, ""), time.Now())
+			})
 		}
 		m.reloadLists()
 		m.resetReading()
 	case browserResult:
 		m.openError = msg.err != nil
 	case tea.KeyMsg:
-		switch key := msg.String(); key {
-		case "q", "ctrl+c":
+		if msg.Type == tea.KeyCtrlC {
 			return m, tea.Quit
+		}
+		if m.editor != noEditor {
+			m.edit(msg)
+			return m, nil
+		}
+		if m.helpOpen {
+			m.navigateHelp(msg.String())
+			return m, nil
+		}
+		switch key := msg.String(); key {
+		case "q":
+			return m, tea.Quit
+		case "?":
+			m.helpOpen, m.helpOffset = true, 0
+		case "u":
+			m.switchFilter(unreadItems)
+		case "v":
+			m.switchFilter(savedItems)
+		case "m", "b":
+			m.editEntry(key)
+		case "f":
+			m.topicsOnly = !m.topicsOnly
+			m.refreshLists()
+		case "/":
+			m.editor, m.draft = searchEditor, []rune(m.query)
+		case "t":
+			m.openTopics()
 		case "1", "2", "3", "4":
 			m.tile = int(key[0] - '1')
 			m.detailOnly = false
 			m.resetReading()
 		case "tab", "shift+tab":
-			if m.tile == papersTile {
+			if m.tile == papersTile && m.filter != savedItems {
 				delta := feeds.PaperMode(1)
 				if key == "shift+tab" {
 					delta = -1
@@ -190,15 +242,6 @@ func (m model) listIndex(tile int) int {
 		return papersTile + int(m.paperMode)
 	}
 	return tile
-}
-
-func (m *model) reloadLists() {
-	m.lists[briefingTile].replace(m.snapshot.Briefing(m.profile))
-	m.lists[newsTile].replace(m.snapshot.Entries(m.profile, feeds.News))
-	m.lists[technologyTile].replace(m.snapshot.Entries(m.profile, feeds.Technology))
-	for mode := feeds.Recent; mode < feeds.PaperModeCount; mode++ {
-		m.lists[papersTile+int(mode)].replace(m.snapshot.Papers(m.profile, mode))
-	}
 }
 
 func (m model) current() (feeds.Entry, bool) {

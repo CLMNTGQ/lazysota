@@ -35,6 +35,17 @@ type language struct {
 	abstract      string
 	matches       string
 	hfFeatured    string
+	unread        string
+	saved         string
+	topics        string
+	search        string
+	readingError  string
+	topicsHint    string
+	searchHint    string
+	editorHelp    string
+	helpTitle     string
+	closeHelp     string
+	shortcuts     []string
 }
 
 var languages = map[string]language{
@@ -50,9 +61,9 @@ var languages = map[string]language{
 		cacheError:    "Local cache unavailable",
 		openError:     "Could not open the browser",
 		tooSmall:      "Enlarge the terminal to continue. Press q to quit.",
-		help:          "1–4 Lists  ↑↓ Select  ←→ Reading tabs  PgUp/PgDn Scroll  o Open  r Refresh  l FR  q Quit",
-		detailHelp:    "Esc Back  ←→ Tabs  ↑↓ Scroll  o Open  l FR  q Quit",
-		listHelp:      "Enter Read  1–4 Lists  ↑↓ Select  r Refresh  l FR  q Quit",
+		help:          "? Help  1–4 Lists  ↑↓ Select  ←→ Tabs  u Unread  v Saved  / Search  q Quit",
+		detailHelp:    "Esc Back  ? Help  ←→ Tabs  ↑↓ Scroll  o Open  m Read  b Save",
+		listHelp:      "Enter Read  ? Help  1–4 Lists  ↑↓ Select  u Unread  v Saved  / Search",
 		tabs:          [readingTabCount]string{"TL;DR", "Details", "Sources"},
 		sourceExcerpt: "Source excerpt",
 		article:       "Article",
@@ -62,7 +73,7 @@ var languages = map[string]language{
 		linkHelp:      "s Next link  ·  o Open",
 		paperModes:    [3]string{"Recent", "Trending", "For you"},
 		paperHelp:     "Tab Paper views",
-		noTopics:      "Set -topics to follow topics in this view.",
+		noTopics:      "Press t to add topics for this view.",
 		preprint:      "Preprint",
 		published:     "Published %s",
 		revision:      "Revision v%d",
@@ -71,6 +82,34 @@ var languages = map[string]language{
 		abstract:      "Abstract",
 		matches:       "Matches",
 		hfFeatured:    "Featured on Hugging Face · %d votes",
+		unread:        "Unread",
+		saved:         "Saved",
+		topics:        "Topics",
+		search:        "Search",
+		readingError:  "Reading state unavailable",
+		topicsHint:    "Enter comma-separated topics. Leave empty to clear the list.",
+		searchHint:    "Search titles, authors and excerpts. Leave empty to clear the search.",
+		editorHelp:    "Enter Apply  ·  Esc Cancel  ·  Ctrl+U Clear",
+		helpTitle:     "Keyboard shortcuts",
+		closeHelp:     "Esc Back  ·  ↑↓ Scroll",
+		shortcuts: []string{
+			"1–4  Select a list",
+			"↑↓ / j k  Select an item",
+			"←→  Switch reading tabs",
+			"Enter / Esc  Open or close compact reading",
+			"Page Up / Page Down  Scroll the reading pane",
+			"Tab / Shift+Tab  Switch paper views",
+			"m  Toggle read  ·  + new  ·  • unread",
+			"u  Toggle Unread",
+			"b  Save or remove  ·  ★ marks saved items",
+			"v  Toggle Saved",
+			"t  Edit followed topics",
+			"f  Filter all lists by followed topics",
+			"/  Search titles, authors and excerpts",
+			"s / o  Select a source link / open it",
+			"c / p / d  Open code, project or discussion",
+			"r  Refresh  ·  l  Switch language  ·  q  Quit",
+		},
 	},
 	"fr": {
 		categories:    [4]string{"Briefing", "Actualités", "Technologies", "Articles"},
@@ -84,9 +123,9 @@ var languages = map[string]language{
 		cacheError:    "Cache local indisponible",
 		openError:     "Impossible d’ouvrir le navigateur",
 		tooSmall:      "Agrandissez le terminal pour continuer. Appuyez sur q pour quitter.",
-		help:          "1–4 Listes  ↑↓ Choisir  ←→ Onglets  PgUp/PgDn Défiler  o Ouvrir  r Actualiser  l EN  q Quitter",
-		detailHelp:    "Échap Retour  ←→ Onglets  ↑↓ Défiler  o Ouvrir  l EN  q Quitter",
-		listHelp:      "Entrée Lire  1–4 Listes  ↑↓ Choisir  r Actualiser  l EN  q Quitter",
+		help:          "? Aide  1–4 Listes  ↑↓ Choisir  ←→ Onglets  u Non lus  v Favoris  / Recherche  q Quitter",
+		detailHelp:    "Échap Retour  ? Aide  ←→ Onglets  ↑↓ Défiler  o Ouvrir  m Lu  b Garder",
+		listHelp:      "Entrée Lire  ? Aide  1–4 Listes  ↑↓ Choisir  u Non lus  v Favoris  / Recherche",
 		tabs:          [readingTabCount]string{"En bref", "Détails", "Sources"},
 		sourceExcerpt: "Extrait de la source",
 		article:       "Article",
@@ -96,7 +135,7 @@ var languages = map[string]language{
 		linkHelp:      "s Lien suivant  ·  o Ouvrir",
 		paperModes:    [3]string{"Récents", "Tendances", "Pour vous"},
 		paperHelp:     "Tab Vues des articles",
-		noTopics:      "Utilisez -topics pour suivre des thèmes dans cette vue.",
+		noTopics:      "Appuyez sur t pour ajouter des thèmes.",
 		preprint:      "Prépublication",
 		published:     "Publié le %s",
 		revision:      "Révision v%d",
@@ -105,6 +144,34 @@ var languages = map[string]language{
 		abstract:      "Résumé",
 		matches:       "Thèmes correspondants",
 		hfFeatured:    "Sélection Hugging Face · %d votes",
+		unread:        "Non lus",
+		saved:         "Favoris",
+		topics:        "Thèmes",
+		search:        "Recherche",
+		readingError:  "Suivi de lecture indisponible",
+		topicsHint:    "Séparez les thèmes par des virgules. Laissez vide pour effacer la liste.",
+		searchHint:    "Cherchez dans les titres, auteurs et extraits. Laissez vide pour effacer la recherche.",
+		editorHelp:    "Entrée Appliquer  ·  Échap Annuler  ·  Ctrl+U Effacer",
+		helpTitle:     "Raccourcis clavier",
+		closeHelp:     "Échap Retour  ·  ↑↓ Défiler",
+		shortcuts: []string{
+			"1–4  Choisir une liste",
+			"↑↓ / j k  Sélectionner une publication",
+			"←→  Changer d’onglet",
+			"Entrée / Échap  Ouvrir ou fermer la lecture en mode compact",
+			"Page haut / Page bas  Défiler dans le panneau de lecture",
+			"Tab / Maj+Tab  Changer le tri des articles",
+			"m  Basculer lu/non lu  ·  + nouveau  ·  • non lu",
+			"u  Filtrer les non-lus",
+			"b  Garder ou retirer  ·  ★ indique un favori",
+			"v  Afficher les favoris",
+			"t  Modifier les thèmes suivis",
+			"f  Filtrer les listes par thème",
+			"/  Chercher dans les titres, auteurs et extraits",
+			"s / o  Choisir un lien source / l’ouvrir",
+			"c / p / d  Ouvrir le code, le projet ou la discussion",
+			"r  Actualiser  ·  l  Changer de langue  ·  q  Quitter",
+		},
 	},
 }
 

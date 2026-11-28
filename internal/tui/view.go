@@ -36,6 +36,10 @@ func (m model) View() string {
 	help := words.help
 	var content string
 	switch {
+	case m.editor != noEditor:
+		content, help = m.editorPanel(words), words.editorHelp
+	case m.helpOpen:
+		content, help = m.helpPanel(words), words.closeHelp
 	case m.splitLayout():
 		width := m.leftWidth()
 		content = lipgloss.JoinHorizontal(lipgloss.Top, m.framedDashboard(words, width), m.readingPanel(words, m.width-width))
@@ -52,7 +56,7 @@ func (m model) View() string {
 		}
 	}
 
-	if m.tile == papersTile {
+	if m.tile == papersTile && m.filter != savedItems && m.editor == noEditor && !m.helpOpen {
 		help = words.paperHelp + "  " + help
 	}
 	return strings.Join([]string{
@@ -99,8 +103,48 @@ func (m model) shortDashboard(words language) string {
 	return strings.Join(lines, "\n")
 }
 
+func (m model) editorPanel(words language) string {
+	title, hint := words.search, words.searchHint
+	if m.editor == topicsEditor {
+		title, hint = words.topics, words.topicsHint
+	}
+	width, rows := m.width-4, m.panelRows()
+	draft := string(m.draft)
+	if cut := ansi.StringWidth(draft) - width + 2; cut > 0 {
+		draft = ansi.TruncateLeft(draft, cut+1, "…")
+	}
+	lines := []string{draft + "▏", ""}
+	lines = append(lines, wrap(hint, width)...)
+	return panel(title, lines[:min(rows, len(lines))], m.width, rows, true)
+}
+
+func (m model) helpPanel(words language) string {
+	var lines []string
+	for _, shortcut := range words.shortcuts {
+		lines = append(lines, wrap(shortcut, m.width-4)...)
+	}
+	rows := m.panelRows()
+	start := min(m.helpOffset, max(0, len(lines)-rows))
+	return panel(words.helpTitle, lines[start:min(start+rows, len(lines))], m.width, rows, true)
+}
+
 func (m model) status(words language) string {
 	var parts []string
+	if m.readingError {
+		parts = append(parts, words.readingError)
+	}
+	switch m.filter {
+	case unreadItems:
+		parts = append(parts, words.unread)
+	case savedItems:
+		parts = append(parts, words.saved)
+	}
+	if m.topicsOnly {
+		parts = append(parts, words.topics)
+	}
+	if m.query != "" {
+		parts = append(parts, words.search+" “"+m.query+"”")
+	}
 	if m.refreshing {
 		parts = append(parts, words.refreshing)
 	}
@@ -180,7 +224,10 @@ func panel(title string, lines []string, width, rows int, active bool) string {
 
 func (m model) tileTitle(tile int, words language) string {
 	title := words.categories[tile]
-	if tile == papersTile {
+	if m.filter != savedItems && m.newItems[tile] > 0 {
+		title += fmt.Sprintf(" +%d", m.newItems[tile])
+	}
+	if tile == papersTile && m.filter != savedItems {
 		title += " · " + words.paperModes[m.paperMode]
 	}
 	if tile == m.tile {
@@ -193,7 +240,7 @@ func (m model) itemLines(tile int, words language, width, height int) []string {
 	list := m.lists[m.listIndex(tile)]
 	if len(list.entries) == 0 {
 		message := words.empty
-		if tile == papersTile && m.paperMode == feeds.ForYou && len(m.profile.Topics) == 0 {
+		if (m.topicsOnly || tile == papersTile && m.filter != savedItems && m.paperMode == feeds.ForYou) && len(m.profile.Topics) == 0 {
 			message = words.noTopics
 		}
 		lines := wrap(message, width)
@@ -208,6 +255,14 @@ func (m model) itemLines(tile int, words language, width, height int) []string {
 		marker := "  "
 		if i == list.selected {
 			marker = "› "
+		}
+		if m.reading.Saved(entry) {
+			marker += "★ "
+		}
+		if m.reading.NewUnread(entry, m.since) {
+			marker += "+ "
+		} else if m.reading.Unread(entry) {
+			marker += "• "
 		}
 		suffix := ""
 		if len(entry.Coverage) > 0 {

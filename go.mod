@@ -6,6 +6,7 @@ require (
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/lipgloss v1.1.0
 	github.com/charmbracelet/x/ansi v0.10.1
+	github.com/gofrs/flock v0.12.1
 	github.com/mmcdole/gofeed v1.3.0
 	golang.org/x/net v0.43.0
 )

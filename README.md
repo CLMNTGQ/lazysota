@@ -64,6 +64,14 @@ The reading pane has three tabs. **TL;DR** shows short excerpts attributed to th
 | `s` | Select the next link in Sources |
 | `o` | Open the selected source link or the current article in your browser |
 | `c`, `p`, `d` | Open a paper’s code, project, or Hugging Face discussion or paper page when available |
+| `m` | Toggle read or unread for the selected entry |
+| `u` | Toggle the Unread filter |
+| `b` | Save or remove the selected entry |
+| `v` | Toggle the Saved view |
+| `t` | Edit and save followed topics |
+| `f` | Toggle topic filtering across the dashboard |
+| `/` | Search titles, authors, and excerpts. Submit an empty search to clear it. |
+| `?` | Show all keyboard shortcuts |
 | `r` | Refresh the feeds |
 | `l` | Switch between English and French for the current session |
 | `q` | Quit |
@@ -77,6 +85,14 @@ Use `lazysota -lang fr` to launch in French.
 | News | [MIT Technology Review — Artificial Intelligence](https://www.technologyreview.com/topic/artificial-intelligence/) |
 | Technology | [Hugging Face Blog](https://huggingface.co/blog), [Simon Willison's AI posts](https://simonwillison.net/tags/ai/) |
 | Papers | [arXiv — Artificial Intelligence and Machine Learning](https://rss.arxiv.org/rss/cs.AI+cs.LG), [Journal of Machine Learning Research](https://www.jmlr.org/), [Hugging Face Daily Papers](https://huggingface.co/papers) |
+
+## Pick up where you left off
+
+A `+N` next to a list title counts unread items first seen since the previous visit. New entries show `+` and older unread entries show `•`. Entries already cached when upgrading are treated as known. Press `m` to mark an item as read or unread. An arXiv revision can make a paper unread again. Marking a grouped briefing entry as read also marks its coverage as read.
+
+Press `b` to save an entry and `v` to browse Saved. The Briefing tile lists all saved entries in that view. The other tiles show bookmarks by category. Saved entries stay available offline after they age out of the feed cache.
+
+Press `t` to edit your topics and `f` to filter News, Technology, Papers, and Briefing by those topics. Read flags, bookmarks, and topics are stored locally for each profile.
 
 ## Follow research topics
 
@@ -92,7 +108,7 @@ Press `4` to open Papers and `Tab` to switch views.
 lazysota -topics "world models, AI evaluation, inference optimization"
 ```
 
-Set `LAZYSOTA_TOPICS` in your shell to reuse a topic list. A custom profile can set a `topics` array, and `-topics` overrides either setting. Topic matching runs locally. It matches whole words and phrases without case sensitivity.
+The app uses saved topics, then the profile’s `topics` array or `LAZYSOTA_TOPICS`. The `-topics` flag overrides those settings for the current launch. Saving an edit with `t` updates the persisted topic list. Topic matching runs locally. It matches whole words and phrases without case sensitivity.
 
 Paper details show the source of the abstract and author list, the latest known revision, and available links. arXiv entries are marked as preprints. Hugging Face votes indicate community attention.
 
@@ -117,5 +133,4 @@ Pass a JSON profile with `lazysota -profile path/to/profile.json`. Use one of th
 ## Roadmap
 
 - Add a cited synthesis across sources and surface related coverage.
-- Highlight what changed since the last visit.
 - Add community-maintained profiles and more interface languages.
