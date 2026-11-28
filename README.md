@@ -64,6 +64,7 @@ The reading pane has three tabs. **TL;DR** shows up to six keywords above short 
 | `←` / `→` | Switch between TL;DR, Details, and Sources |
 | `Enter` / `Esc` | Open or close the reading pane on a narrow terminal |
 | `Page Up` / `Page Down` | Scroll through the detail view |
+| `S` | Open the source manager for the active profile |
 | `s` | Select the next link in Sources |
 | `o` | Open the selected source link or the current article in your browser |
 | `c`, `p`, `d` | Open a paper’s code, project, or Hugging Face discussion or paper page when available |
@@ -114,6 +115,14 @@ lazysota -topics "world models, AI evaluation, inference optimization"
 The app uses saved topics, then the profile’s `topics` array or `LAZYSOTA_TOPICS`. The `-topics` flag overrides those settings for the current launch. Saving an edit with `t` updates the persisted topic list. Topic matching runs locally. It matches whole words and phrases without case sensitivity.
 
 Paper details show the source of the abstract and author list, the latest known revision, and available links. arXiv entries are marked as preprints. Hugging Face votes indicate community attention.
+
+## Manage sources
+
+Press `S` to see the sources and their last sync status. Press `a` and paste a website or a direct RSS/Atom URL. LazySOTA discovers feeds advertised by the same site and previews up to three titles. For a feed hosted elsewhere, paste its direct URL. Use the arrow keys to choose News, Technology, or Papers, then press `Enter` to add the feed.
+
+For example, paste `https://felixrieseberg.com/?reading=1#posts` to discover `https://felixrieseberg.com/rss/`. Choose Technology to follow it alongside the default sources.
+
+Use `Space` to pause or resume a selected source, `d` then `Enter` to remove it, and `r` to refresh. Paused and removed sources are hidden from the feed lists. Saved items stay available. Source settings are stored locally per profile and restored at launch.
 
 ## Follow another field
 

@@ -30,7 +30,8 @@ type State struct {
 	Seen      map[string]observation
 	Read      map[string]int
 	Bookmarks map[string]bookmark
-	Topics    *[]string `json:",omitempty"`
+	Topics    *[]string                         `json:",omitempty"`
+	Sources   map[string]feeds.SourcePreference `json:",omitempty"`
 }
 
 type Store string
@@ -101,6 +102,9 @@ func (s Store) Update(ctx context.Context, edit func(*State)) (State, error) {
 }
 
 func (s *State) init() {
+	if s.Sources == nil {
+		s.Sources = make(map[string]feeds.SourcePreference)
+	}
 	if s.Seen == nil {
 		s.Seen = make(map[string]observation)
 	}

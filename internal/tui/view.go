@@ -40,6 +40,8 @@ func (m model) View() string {
 		content, help = m.editorPanel(words), words.editorHelp
 	case m.helpOpen:
 		content, help = m.helpPanel(words), words.closeHelp
+	case m.sourceManager.mode != sourcesClosed:
+		content, help = m.sourceManagerPanel(words)
 	case m.splitLayout():
 		width := m.leftWidth()
 		content = lipgloss.JoinHorizontal(lipgloss.Top, m.framedDashboard(words, width), m.readingPanel(words, m.width-width))
@@ -56,7 +58,7 @@ func (m model) View() string {
 		}
 	}
 
-	if m.tile == papersTile && m.filter != savedItems && m.editor == noEditor && !m.helpOpen {
+	if m.tile == papersTile && m.filter != savedItems && m.editor == noEditor && !m.helpOpen && m.sourceManager.mode == sourcesClosed {
 		help += "  " + words.paperHelp
 	}
 	return strings.Join([]string{

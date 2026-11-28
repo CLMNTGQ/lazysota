@@ -40,6 +40,7 @@ type Snapshot struct {
 	LastSync time.Time
 	BySource map[string][]Item
 	Fetched  map[string]time.Time `json:",omitempty"`
+	Failures map[string]string    `json:",omitempty"`
 }
 
 type Entry struct {
@@ -104,10 +105,11 @@ func refresh(ctx context.Context, client *http.Client, profile Profile, previous
 		items  []Item
 		err    error
 	}
-	results := make(chan response, len(profile.sources()))
+	sources := profile.sources()
+	results := make(chan response, len(sources))
 	total := 0
-	for _, source := range profile.sources() {
-		if source == arxivAPI && !needsArxivBackfill(previous, now) {
+	for _, source := range sources {
+		if source.URL == arxivAPI.URL && !needsArxivBackfill(previous, now) {
 			continue
 		}
 		total++
@@ -121,6 +123,7 @@ func refresh(ctx context.Context, client *http.Client, profile Profile, previous
 		LastSync: previous.LastSync,
 		BySource: maps.Clone(previous.BySource),
 		Fetched:  maps.Clone(previous.Fetched),
+		Failures: maps.Clone(previous.Failures),
 	}}
 	if result.Snapshot.BySource == nil {
 		result.Snapshot.BySource = make(map[string][]Item)
@@ -128,21 +131,26 @@ func refresh(ctx context.Context, client *http.Client, profile Profile, previous
 	if result.Snapshot.Fetched == nil {
 		result.Snapshot.Fetched = make(map[string]time.Time)
 	}
+	if result.Snapshot.Failures == nil {
+		result.Snapshot.Failures = make(map[string]string)
+	}
 	for range total {
 		response := <-results
+		url := response.source.URL
 		if response.err != nil {
 			result.Failed++
+			result.Snapshot.Failures[url] = SafeText(response.err.Error())
 			continue
 		}
-		url := response.source.URL
+		delete(result.Snapshot.Failures, url)
 		result.Snapshot.BySource[url] = mergeItems(response.items, previous.BySource[url], response.source)
 		result.Snapshot.Fetched[url] = now
 	}
 	if result.Failed < total {
 		result.Snapshot.LastSync = now
-		if path != "" {
-			result.CacheError = saveCache(path, result.Snapshot)
-		}
+	}
+	if total > 0 && path != "" {
+		result.CacheError = saveCache(path, result.Snapshot)
 	}
 	return result
 }
@@ -155,29 +163,18 @@ func fetch(ctx context.Context, client *http.Client, source Source) ([]Item, err
 	if err != nil {
 		return nil, err
 	}
-	if isArxivHost(u.Hostname()) {
-		select {
-		case arxivSlot <- struct{}{}:
-			defer func() { <-arxivSlot }()
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-		timer := time.NewTimer(time.Until(arxivNext))
-		defer timer.Stop()
-		select {
-		case <-timer.C:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-		arxivNext = time.Now().Add(3 * time.Second)
+	release, err := acquireArxiv(ctx, u)
+	if err != nil {
+		return nil, err
 	}
+	defer release()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, source.URL, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "LazySOTA (+https://github.com/CLMNTGQ/lazysota)")
-	if source == dailyPapers {
+	if source.URL == dailyPapers.URL {
 		req.Header.Set("Accept", "application/json")
 	} else {
 		req.Header.Set("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
@@ -191,7 +188,7 @@ func fetch(ctx context.Context, client *http.Client, source Source) ([]Item, err
 		return nil, fmt.Errorf("%s: HTTP %d", source.Name, resp.StatusCode)
 	}
 	body := io.LimitReader(resp.Body, maxFeedBytes)
-	if source == dailyPapers {
+	if source.URL == dailyPapers.URL {
 		return parseDailyPapers(body)
 	}
 	return parseFeed(body, source)
@@ -203,6 +200,10 @@ func parseFeed(body io.Reader, source Source) ([]Item, error) {
 		return nil, err
 	}
 
+	return feedItems(feed, source)
+}
+
+func feedItems(feed *gofeed.Feed, source Source) ([]Item, error) {
 	items := make([]Item, 0, len(feed.Items))
 	for _, raw := range feed.Items {
 		title := plainText(raw.Title)
@@ -226,7 +227,7 @@ func parseFeed(body io.Reader, source Source) ([]Item, error) {
 			item.Paper = arxivMetadata(item, raw, source)
 			if item.Paper != nil {
 				item.URL = item.Paper.arxivURL()
-			} else if source == arxivAPI {
+			} else if source.URL == arxivAPI.URL {
 				return nil, fmt.Errorf("arXiv returned an invalid paper entry")
 			}
 		}
@@ -260,7 +261,7 @@ func mergeItems(fresh, cached []Item, source Source) []Item {
 		}
 	}
 	sort.SliceStable(items, func(i, j int) bool {
-		if source == dailyPapers {
+		if source.URL == dailyPapers.URL {
 			return items[i].Paper.HuggingFace.FeaturedAt.After(items[j].Paper.HuggingFace.FeaturedAt)
 		}
 		return items[i].Date.After(items[j].Date)

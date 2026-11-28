@@ -1,10 +1,12 @@
 package feeds
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -23,10 +25,11 @@ type Source struct {
 }
 
 type Profile struct {
-	Name     string   `json:"name"`
-	Sources  []Source `json:"sources"`
-	Topics   []string `json:"topics,omitempty"`
-	research bool
+	Name              string   `json:"name"`
+	Sources           []Source `json:"sources"`
+	Topics            []string `json:"topics,omitempty"`
+	research          bool
+	sourcePreferences map[string]SourcePreference
 }
 
 func LoadProfile(path string) (Profile, error) {
@@ -94,10 +97,60 @@ func ParseTopics(value string) []string {
 	return topics
 }
 
-func (p Profile) sources() []Source {
-	if !p.research {
-		return p.Sources
+type SourcePreference struct {
+	Source  Source
+	Paused  bool `json:",omitempty"`
+	Removed bool `json:",omitempty"`
+}
+
+func (p Profile) WithSourcePreferences(preferences map[string]SourcePreference) Profile {
+	p.sourcePreferences = preferences
+	return p
+}
+
+func (p Profile) IsDefaultSource(address string) bool {
+	return (p.research && (address == arxivAPI.URL || address == dailyPapers.URL)) ||
+		slices.ContainsFunc(p.Sources, func(source Source) bool { return source.URL == address })
+}
+
+func (p Profile) ConfiguredSources() []SourcePreference {
+	defaults := append([]Source(nil), p.Sources...)
+	if p.research {
+		defaults = append(defaults, arxivAPI, dailyPapers)
 	}
-	sources := append([]Source(nil), p.Sources...)
-	return append(sources, arxivAPI, dailyPapers)
+	seen := make(map[string]bool)
+	sources := make([]SourcePreference, 0, len(defaults)+len(p.sourcePreferences))
+	for _, source := range defaults {
+		entry, exists := p.sourcePreferences[source.URL]
+		if !exists {
+			entry = SourcePreference{Source: source}
+		}
+		if !entry.Removed {
+			sources = append(sources, entry)
+		}
+		seen[source.URL] = true
+	}
+	var additions []SourcePreference
+	for key, entry := range p.sourcePreferences {
+		if !seen[key] && !entry.Removed {
+			additions = append(additions, entry)
+		}
+	}
+	slices.SortFunc(additions, func(a, b SourcePreference) int {
+		if order := cmp.Compare(strings.ToLower(a.Source.Name), strings.ToLower(b.Source.Name)); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.Source.URL, b.Source.URL)
+	})
+	return append(sources, additions...)
+}
+
+func (p Profile) sources() []Source {
+	var sources []Source
+	for _, entry := range p.ConfiguredSources() {
+		if !entry.Paused {
+			sources = append(sources, entry.Source)
+		}
+	}
+	return sources
 }

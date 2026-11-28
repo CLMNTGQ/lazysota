@@ -94,6 +94,8 @@ type model struct {
 	draft          []rune
 	helpOpen       bool
 	helpOffset     int
+	sourceManager  sourceManager
+	refreshPending bool
 }
 
 func New(ctx context.Context, profile feeds.Profile, locale, version string, overrideTopics bool) tea.Model {
@@ -107,7 +109,7 @@ func New(ctx context.Context, profile feeds.Profile, locale, version string, ove
 	}
 	if stateErr == nil {
 		m.updateReading(func(state *reading.State) {
-			m.since = state.BeginVisit(snapshot.Entries(profile, ""), snapshot.LastSync, time.Now())
+			m.since = state.BeginVisit(snapshot.Entries(profile.WithSourcePreferences(state.Sources), ""), snapshot.LastSync, time.Now())
 		})
 	}
 	m.reloadLists()
@@ -133,14 +135,22 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.scroll = 0
 	case feeds.Result:
 		m.snapshot, m.failed, m.feedCount, m.refreshing = msg.Snapshot, msg.Failed, msg.Total, false
-		if msg.Failed < msg.Total {
+		if msg.Total > 0 {
 			m.cacheError = m.cachePath == "" || msg.CacheError != nil
+		}
+		if msg.Failed < msg.Total {
 			m.updateReading(func(state *reading.State) {
-				state.Observe(m.snapshot.Entries(m.profile, ""), time.Now())
+				state.Observe(m.snapshot.Entries(m.profile.WithSourcePreferences(state.Sources), ""), time.Now())
 			})
 		}
 		m.reloadLists()
 		m.resetReading()
+		if m.refreshPending {
+			m.refreshPending, m.refreshing = false, true
+			return m, m.refresh
+		}
+	case sourceDiscovery:
+		m.finishDiscovery(msg)
 	case browserResult:
 		m.openError = msg.err != nil
 	case tea.KeyMsg:
@@ -155,7 +165,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.navigateHelp(msg.String())
 			return m, nil
 		}
+		if m.sourceManager.mode != sourcesClosed {
+			cmd := m.handleSourceKey(msg)
+			return m, cmd
+		}
 		switch key := msg.String(); key {
+		case "S":
+			m.sourceManager.mode, m.sourceManager.selected = sourcesList, 0
+			m.sourceManager.problem = ""
 		case "q":
 			return m, tea.Quit
 		case "?":

@@ -35,6 +35,7 @@ func (m *model) updateReading(edit func(*reading.State)) bool {
 		return false
 	}
 	m.reading = state
+	m.profile = m.profile.WithSourcePreferences(state.Sources)
 	if !m.overrideTopics && state.Topics != nil {
 		m.profile.Topics = *state.Topics
 	}
@@ -123,28 +124,6 @@ func (m *model) edit(msg tea.KeyMsg) {
 	switch msg.Type {
 	case tea.KeyEsc:
 		m.editor, m.draft = noEditor, nil
-	case tea.KeyCtrlU:
-		m.draft = nil
-	case tea.KeyBackspace, tea.KeyCtrlH:
-		if len(m.draft) > 0 {
-			m.draft = m.draft[:len(m.draft)-1]
-		}
-	case tea.KeyRunes, tea.KeySpace:
-		runes := msg.Runes
-		if msg.Type == tea.KeySpace && len(runes) == 0 {
-			runes = []rune{' '}
-		}
-		for _, r := range runes {
-			if len(m.draft) >= 512 {
-				break
-			}
-			if unicode.IsSpace(r) {
-				r = ' '
-			}
-			if !unicode.IsControl(r) {
-				m.draft = append(m.draft, r)
-			}
-		}
 	case tea.KeyEnter:
 		value := feeds.SafeText(string(m.draft))
 		if m.editor == topicsEditor {
@@ -158,5 +137,35 @@ func (m *model) edit(msg tea.KeyMsg) {
 		}
 		m.editor, m.draft = noEditor, nil
 		m.refreshLists()
+	default:
+		m.draft = editDraft(m.draft, msg, 512)
 	}
+}
+
+func editDraft(draft []rune, msg tea.KeyMsg, limit int) []rune {
+	switch msg.Type {
+	case tea.KeyCtrlU:
+		draft = nil
+	case tea.KeyBackspace, tea.KeyCtrlH:
+		if len(draft) > 0 {
+			draft = draft[:len(draft)-1]
+		}
+	case tea.KeyRunes, tea.KeySpace:
+		runes := msg.Runes
+		if msg.Type == tea.KeySpace && len(runes) == 0 {
+			runes = []rune{' '}
+		}
+		for _, r := range runes {
+			if len(draft) >= limit {
+				break
+			}
+			if unicode.IsSpace(r) {
+				r = ' '
+			}
+			if !unicode.IsControl(r) {
+				draft = append(draft, r)
+			}
+		}
+	}
+	return draft
 }
