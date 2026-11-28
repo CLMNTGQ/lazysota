@@ -36,8 +36,15 @@ jobs:
           PREVIOUS_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           formula=clmntgq/lazysota/lazysota
-          brew tap clmntgq/lazysota "file://${GITHUB_WORKSPACE}"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            brew tap clmntgq/lazysota "file://${GITHUB_WORKSPACE}"
+          else
+            brew tap clmntgq/lazysota https://github.com/CLMNTGQ/lazysota.git
+          fi
           tap_path="$(brew --repository clmntgq/lazysota)"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            git -C "$tap_path" checkout --quiet --detach "$GITHUB_SHA"
+          fi
           formula_path=Formula/lazysota.rb
           previous_formula="$(mktemp)"
           new_version="$(sed -nE 's/^  version "([0-9.]+)"$/\1/p' "$formula_path")"
@@ -53,6 +60,8 @@ jobs:
             brew install "$formula"
           fi
           brew test "$formula"
+          prefix="$(brew --prefix "$formula")"
+          test "$("$prefix/bin/lazysota" --version)" = "LazySOTA $new_version"
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

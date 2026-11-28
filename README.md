@@ -8,18 +8,21 @@ LazySOTA combines RSS, Atom, and Hugging Face Daily Papers. It caches up to 60 r
 
 ## Install with Homebrew
 
-Add the LazySOTA tap and install the formula. Homebrew builds LazySOTA from a pinned source archive and installs Go as a build dependency if needed.
+Add the public LazySOTA tap and install its formula. Homebrew builds LazySOTA from a pinned source archive and installs Go as a build dependency if needed.
 
 ```sh
-brew tap clmntgq/lazysota https://github.com/CLMNTGQ/lazysota.git
-brew trust --tap https://github.com/CLMNTGQ/lazysota.git
-brew install lazysota
-lazysota
+brew tap clmntgq/lazysota https://github.com/CLMNTGQ/lazysota.git && brew install clmntgq/lazysota/lazysota
 ```
 
-Homebrew 6 requires explicit trust for this third-party tap. On Homebrew 5 and earlier, omit the `brew trust` command.
+Run `lazysota` to open the dashboard. To upgrade an existing installation, run `brew update && brew upgrade clmntgq/lazysota/lazysota`.
 
-To upgrade, run `brew update` and then `brew upgrade lazysota`.
+If you have installed more than one copy, run this command to check the version of the binary in the Homebrew tap.
+
+```sh
+"$(brew --prefix clmntgq/lazysota/lazysota)/bin/lazysota" --version
+```
+
+Run the same command without `--version` to open that binary. The version shown in the dashboard header should match.
 
 ## Run from source
 
