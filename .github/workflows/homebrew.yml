@@ -30,8 +30,48 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - name: Install and test LazySOTA
+          fetch-depth: 0
+      - name: Install or upgrade and test LazySOTA
+        env:
+          PREVIOUS_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          formula=clmntgq/lazysota/lazysota
           brew tap clmntgq/lazysota "file://${GITHUB_WORKSPACE}"
-          brew install clmntgq/lazysota/lazysota
-          brew test clmntgq/lazysota/lazysota
+          tap_path="$(brew --repository clmntgq/lazysota)"
+          formula_path=Formula/lazysota.rb
+          previous_formula="$(mktemp)"
+          new_version="$(sed -nE 's/^  version "([0-9.]+)"$/\1/p' "$formula_path")"
+          if [[ -n "$PREVIOUS_SHA" ]] &&
+             git show "$PREVIOUS_SHA:$formula_path" > "$previous_formula" &&
+             old_version="$(sed -nE 's/^  version "([0-9.]+)"$/\1/p' "$previous_formula")" &&
+             [[ -n "$old_version" && "$old_version" != "$new_version" ]]; then
+            cp "$previous_formula" "$tap_path/$formula_path"
+            brew install "$formula"
+            git -C "$tap_path" restore "$formula_path"
+            brew upgrade "$formula"
+          else
+            brew install "$formula"
+          fi
+          brew test "$formula"
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: install
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Publish the tested version
+        run: |
+          version="$(sed -nE 's/^  version "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' Formula/lazysota.rb)"
+          test -n "$version"
+          tag="v$version"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "LazySOTA $version" --generate-notes
+          fi
