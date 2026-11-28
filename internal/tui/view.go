@@ -57,7 +57,7 @@ func (m model) View() string {
 	}
 
 	if m.tile == papersTile && m.filter != savedItems && m.editor == noEditor && !m.helpOpen {
-		help = words.paperHelp + "  " + help
+		help += "  " + words.paperHelp
 	}
 	return strings.Join([]string{
 		m.headerLine(header),
@@ -116,16 +116,6 @@ func (m model) editorPanel(words language) string {
 	lines := []string{draft + "▏", ""}
 	lines = append(lines, wrap(hint, width)...)
 	return panel(title, lines[:min(rows, len(lines))], m.width, rows, true)
-}
-
-func (m model) helpPanel(words language) string {
-	var lines []string
-	for _, shortcut := range words.shortcuts {
-		lines = append(lines, wrap(shortcut, m.width-4)...)
-	}
-	rows := m.panelRows()
-	start := min(m.helpOffset, max(0, len(lines)-rows))
-	return panel(words.helpTitle, lines[start:min(start+rows, len(lines))], m.width, rows, true)
 }
 
 func (m model) status(words language) string {

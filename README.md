@@ -71,7 +71,7 @@ The reading pane has three tabs. **TL;DR** shows short excerpts attributed to th
 | `t` | Edit and save followed topics |
 | `f` | Toggle topic filtering across the dashboard |
 | `/` | Search titles, authors, and excerpts. Submit an empty search to clear it. |
-| `?` | Show all keyboard shortcuts |
+| `?` | Open or close the full shortcut menu. Scroll with the arrows, Page Up or Page Down. |
 | `r` | Refresh the feeds |
 | `l` | Switch between English and French for the current session |
 | `q` | Quit |

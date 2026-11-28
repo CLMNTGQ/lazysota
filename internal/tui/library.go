@@ -160,18 +160,3 @@ func (m *model) edit(msg tea.KeyMsg) {
 		m.refreshLists()
 	}
 }
-
-func (m *model) navigateHelp(key string) {
-	switch key {
-	case "esc", "?", "q":
-		m.helpOpen = false
-	case "up", "k":
-		m.helpOffset = max(0, m.helpOffset-1)
-	case "down", "j":
-		m.helpOffset++
-	case "pgup":
-		m.helpOffset = max(0, m.helpOffset-m.panelRows())
-	case "pgdown":
-		m.helpOffset += m.panelRows()
-	}
-}

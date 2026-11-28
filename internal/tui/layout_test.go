@@ -131,3 +131,40 @@ func TestDashboardFitsTerminalAndOpensCompactReading(t *testing.T) {
 		t.Fatal("Esc must return to the compact dashboard")
 	}
 }
+
+func TestShortcutMenuOpensScrollsAndReturnsToReading(t *testing.T) {
+	m := testDashboard()
+	m.width, m.height = 60, 12
+	m = digit(m, '2')
+	m = press(m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = digit(m, '?')
+	if !m.helpOpen || !strings.Contains(ansi.Strip(m.View()), "Keyboard shortcuts") {
+		t.Fatal("question mark must open the shortcut menu from compact reading")
+	}
+	for range 10 {
+		m = press(m, tea.KeyMsg{Type: tea.KeyPgDown})
+	}
+	bottom := m.helpOffset
+	if bottom != len(m.helpLines(languages["en"]))-m.panelRows() ||
+		!strings.Contains(ansi.Strip(m.View()), "Ctrl+C") {
+		t.Fatal("paging down must stop at the last shortcuts")
+	}
+	m = press(m, tea.KeyMsg{Type: tea.KeyUp})
+	if m.helpOffset != bottom-1 {
+		t.Fatal("the first up key must scroll back from the bottom")
+	}
+	m = press(m, tea.KeyMsg{Type: tea.KeyHome})
+	if m.helpOffset != 0 {
+		t.Fatal("Home must return to the first shortcuts")
+	}
+	m = digit(m, '?')
+	if m.helpOpen || !m.detailOnly || m.tile != newsTile {
+		t.Fatal("closing help must restore the previous reading view")
+	}
+	m = press(m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = digit(m, '?')
+	m = press(m, tea.KeyMsg{Type: tea.KeyEsc})
+	if m.helpOpen || m.detailOnly {
+		t.Fatal("Escape must close the menu without opening an item")
+	}
+}

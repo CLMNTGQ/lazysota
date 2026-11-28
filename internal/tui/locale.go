@@ -2,6 +2,11 @@ package tui
 
 import "strings"
 
+type shortcutSection struct {
+	title    string
+	bindings []string
+}
+
 type language struct {
 	categories    [4]string
 	firstSync     string
@@ -45,7 +50,7 @@ type language struct {
 	editorHelp    string
 	helpTitle     string
 	closeHelp     string
-	shortcuts     []string
+	shortcuts     []shortcutSection
 }
 
 var languages = map[string]language{
@@ -91,24 +96,45 @@ var languages = map[string]language{
 		searchHint:    "Search titles, authors and excerpts. Leave empty to clear the search.",
 		editorHelp:    "Enter Apply  ·  Esc Cancel  ·  Ctrl+U Clear",
 		helpTitle:     "Keyboard shortcuts",
-		closeHelp:     "Esc Back  ·  ↑↓ Scroll",
-		shortcuts: []string{
-			"1–4  Select a list",
-			"↑↓ / j k  Select an item",
-			"←→  Switch reading tabs",
-			"Enter / Esc  Open or close compact reading",
-			"Page Up / Page Down  Scroll the reading pane",
-			"Tab / Shift+Tab  Switch paper views",
-			"m  Toggle read  ·  + new  ·  • unread",
-			"u  Toggle Unread",
-			"b  Save or remove  ·  ★ marks saved items",
-			"v  Toggle Saved",
-			"t  Edit followed topics",
-			"f  Filter all lists by followed topics",
-			"/  Search titles, authors and excerpts",
-			"s / o  Select a source link / open it",
-			"c / p / d  Open code, project or discussion",
-			"r  Refresh  ·  l  Switch language  ·  q  Quit",
+		closeHelp:     "? / Esc  Back  ·  ↑↓ Scroll",
+		shortcuts: []shortcutSection{
+			{"Navigation", []string{
+				"1–4  Select Briefing, News, Technology or Papers",
+				"↑↓ / j k  Select an item or scroll in compact reading",
+				"←→  Switch reading tabs",
+				"Enter / Esc  Open or close compact reading",
+				"PgUp / PgDn  Scroll the reading pane",
+				"Tab / Shift+Tab  Switch paper views",
+			}},
+			{"Reading and filters", []string{
+				"m  Mark read or unread",
+				"u  Toggle Unread",
+				"b  Save or remove an item",
+				"v  Toggle Saved",
+				"t  Edit followed topics",
+				"f  Filter by followed topics",
+				"/  Search titles, authors and excerpts",
+			}},
+			{"Sources", []string{
+				"s  Select the next link in Sources",
+				"o  Open the item or selected source link",
+				"c / p / d  Open code, project or discussion",
+			}},
+			{"Search and topic editors", []string{
+				"Enter / Esc  Apply or cancel",
+				"Backspace / Ctrl+H  Delete a character",
+				"Ctrl+U  Clear the input",
+			}},
+			{"Application and help", []string{
+				"?  Open or close keyboard shortcuts",
+				"↑↓ / j k  Scroll help",
+				"PgUp / PgDn  Page through help",
+				"Home / End  Jump to the beginning or end of help",
+				"Esc / q  Close help",
+				"r  Refresh feeds",
+				"l  Switch language",
+				"q  Quit from the dashboard · Ctrl+C quit from any view",
+			}},
 		},
 	},
 	"fr": {
@@ -153,24 +179,45 @@ var languages = map[string]language{
 		searchHint:    "Cherchez dans les titres, auteurs et extraits. Laissez vide pour effacer la recherche.",
 		editorHelp:    "Entrée Appliquer  ·  Échap Annuler  ·  Ctrl+U Effacer",
 		helpTitle:     "Raccourcis clavier",
-		closeHelp:     "Échap Retour  ·  ↑↓ Défiler",
-		shortcuts: []string{
-			"1–4  Choisir une liste",
-			"↑↓ / j k  Sélectionner une publication",
-			"←→  Changer d’onglet",
-			"Entrée / Échap  Ouvrir ou fermer la lecture en mode compact",
-			"Page haut / Page bas  Défiler dans le panneau de lecture",
-			"Tab / Maj+Tab  Changer le tri des articles",
-			"m  Basculer lu/non lu  ·  + nouveau  ·  • non lu",
-			"u  Filtrer les non-lus",
-			"b  Garder ou retirer  ·  ★ indique un favori",
-			"v  Afficher les favoris",
-			"t  Modifier les thèmes suivis",
-			"f  Filtrer les listes par thème",
-			"/  Chercher dans les titres, auteurs et extraits",
-			"s / o  Choisir un lien source / l’ouvrir",
-			"c / p / d  Ouvrir le code, le projet ou la discussion",
-			"r  Actualiser  ·  l  Changer de langue  ·  q  Quitter",
+		closeHelp:     "? / Échap  Retour  ·  ↑↓ Défiler",
+		shortcuts: []shortcutSection{
+			{"Navigation", []string{
+				"1–4  Choisir Briefing, Actualités, Technologies ou Articles",
+				"↑↓ / j k  Choisir une publication ou défiler en lecture compacte",
+				"←→  Changer d’onglet de lecture",
+				"Entrée / Échap  Ouvrir ou fermer la lecture compacte",
+				"Page haut / Page bas  Défiler dans le panneau de lecture",
+				"Tab / Maj+Tab  Changer le tri des articles",
+			}},
+			{"Lecture et filtres", []string{
+				"m  Marquer comme lu ou non lu",
+				"u  Filtrer les non-lus",
+				"b  Ajouter ou retirer un favori",
+				"v  Afficher les favoris",
+				"t  Modifier les thèmes suivis",
+				"f  Filtrer par thème",
+				"/  Chercher dans les titres, auteurs et extraits",
+			}},
+			{"Sources", []string{
+				"s  Choisir le lien suivant dans Sources",
+				"o  Ouvrir la publication ou le lien sélectionné",
+				"c / p / d  Ouvrir le code, le projet ou la discussion",
+			}},
+			{"Éditeurs de recherche et de thèmes", []string{
+				"Entrée / Échap  Appliquer ou annuler",
+				"Retour arrière / Ctrl+H  Effacer un caractère",
+				"Ctrl+U  Effacer le champ",
+			}},
+			{"Application et aide", []string{
+				"?  Ouvrir ou fermer les raccourcis clavier",
+				"↑↓ / j k  Défiler dans l’aide",
+				"Page haut / Page bas  Feuilleter l’aide",
+				"Début / Fin  Aller au début ou à la fin de l’aide",
+				"Échap / q  Fermer l’aide",
+				"r  Actualiser les flux",
+				"l  Changer de langue",
+				"q  Quitter depuis le tableau de bord · Ctrl+C depuis toute vue",
+			}},
 		},
 	},
 }
