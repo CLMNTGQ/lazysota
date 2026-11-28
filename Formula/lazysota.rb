@@ -1,9 +1,9 @@
 class Lazysota < Formula
   desc "Keyboard-driven terminal briefing for keeping up with AI and other fields"
   homepage "https://github.com/CLMNTGQ/lazysota"
-  url "https://github.com/CLMNTGQ/lazysota/archive/3806ff51168f641f5ddac0dee7cb3df3c17d4bd8.tar.gz"
-  version "0.4.0"
-  sha256 "a1eab34efb683e7df715450062ac7546e547fa5a979c8d8f45b0deba0cda6ef6"
+  url "https://github.com/CLMNTGQ/lazysota/archive/95758d44601452e3b8fe8755a5b41875c0b9fec2.tar.gz"
+  version "0.4.1"
+  sha256 "fe2c5ad9d74feecdeb8a7a6b4a64575dac64d21c3deb3a90547d7a79f903c420"
 
   depends_on "go" => :build
 
