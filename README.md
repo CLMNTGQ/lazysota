@@ -6,6 +6,25 @@ LazySOTA is a keyboard-driven terminal app for keeping up with the state of the 
 
 The first version fetches RSS and Atom feeds, removes duplicate links, and shows recent items alongside source excerpts and links. It caches up to 60 recent items per source for offline reading. The interface defaults to English. Switch to French at launch or from inside the app. Titles and excerpts stay in the language of their source.
 
+## Install with Homebrew
+
+Add the LazySOTA tap and install the formula. Homebrew builds LazySOTA from a pinned source archive and installs Go as a build dependency if needed.
+
+```sh
+brew tap clmntgq/lazysota https://github.com/CLMNTGQ/lazysota.git
+brew install clmntgq/lazysota/lazysota
+lazysota
+```
+
+The fully qualified install command lets Homebrew 6 trust this formula individually. To use the short command with Homebrew 6, trust the formula after adding the tap.
+
+```sh
+brew trust --formula clmntgq/lazysota/lazysota
+brew install lazysota
+```
+
+To upgrade, run `brew update` and then `brew upgrade clmntgq/lazysota/lazysota`.
+
 ## Run from source
 
 This development preview requires Go 1.24 or later.
@@ -22,8 +41,6 @@ Install the binary into your Go bin directory with the following command.
 go install github.com/CLMNTGQ/lazysota@main
 lazysota
 ```
-
-Homebrew distribution is planned. The intended command is `brew install lazysota`; the first release will use a project tap.
 
 ## Keyboard shortcuts
 
@@ -71,5 +88,4 @@ Pass a JSON profile with `lazysota -profile path/to/profile.json`. Use one of th
 
 - Group coverage of the same development and generate a cited synthesis across sources.
 - Highlight what changed since the last visit and let users follow topics.
-- Publish versioned releases and a Homebrew formula.
 - Add community-maintained profiles and more interface languages.

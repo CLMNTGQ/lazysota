@@ -1,0 +1,37 @@
+name: Homebrew
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Formula/lazysota.rb'
+      - '.github/workflows/homebrew.yml'
+  pull_request:
+    paths:
+      - 'Formula/lazysota.rb'
+      - '.github/workflows/homebrew.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install and test LazySOTA
+        run: |
+          brew tap clmntgq/lazysota "file://${GITHUB_WORKSPACE}"
+          brew install clmntgq/lazysota/lazysota
+          brew test clmntgq/lazysota/lazysota
