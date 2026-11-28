@@ -10,18 +10,64 @@ import (
 	"github.com/CLMNTGQ/lazysota/internal/feeds"
 )
 
-var categories = [...]feeds.Category{"", feeds.News, feeds.Technology, feeds.Papers}
+const (
+	briefingTile = iota
+	newsTile
+	technologyTile
+	papersTile
+	tileCount
+)
+
+const (
+	tldrTab = iota
+	detailsTab
+	sourcesTab
+	readingTabCount
+)
+
+type itemList struct {
+	entries  []feeds.Entry
+	selected int
+	offset   int
+}
+
+func (l itemList) current() (feeds.Entry, bool) {
+	if l.selected < len(l.entries) {
+		return l.entries[l.selected], true
+	}
+	return feeds.Entry{}, false
+}
+
+func (l *itemList) replace(entries []feeds.Entry) {
+	old, ok := l.current()
+	l.entries = entries
+	l.selected = min(l.selected, max(0, len(entries)-1))
+	if ok {
+		for i, entry := range entries {
+			if entry.Key() == old.Key() {
+				l.selected = i
+				return
+			}
+		}
+	}
+}
+
+func (l itemList) visibleOffset(rows int) int {
+	offset := min(l.offset, max(0, len(l.entries)-rows))
+	return max(min(offset, l.selected), l.selected-rows+1)
+}
 
 type model struct {
 	ctx        context.Context
 	profile    feeds.Profile
 	cachePath  string
 	snapshot   feeds.Snapshot
-	entries    []feeds.Entry
+	lists      [papersTile + int(feeds.PaperModeCount)]itemList
 	locale     string
-	view       int
-	selected   int
+	tile       int
+	tab        int
 	scroll     int
+	source     int
 	detailOnly bool
 	width      int
 	height     int
@@ -40,13 +86,11 @@ func New(ctx context.Context, profile feeds.Profile, locale string) tea.Model {
 		ctx: ctx, profile: profile, locale: locale, cachePath: path, snapshot: snapshot,
 		refreshing: true, cacheError: pathErr != nil || readErr != nil,
 	}
-	m.reloadEntries(false)
+	m.reloadLists()
 	return m
 }
 
-func (m model) Init() tea.Cmd {
-	return m.refresh
-}
+func (m model) Init() tea.Cmd { return m.refresh }
 
 func (m model) refresh() tea.Msg {
 	return feeds.Refresh(m.ctx, m.profile, m.snapshot, m.cachePath)
@@ -57,14 +101,19 @@ type browserResult struct{ err error }
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		wasSplit := m.splitLayout()
 		m.width, m.height = msg.Width, msg.Height
+		if wasSplit && !m.splitLayout() {
+			m.detailOnly = false
+		}
 		m.scroll = 0
 	case feeds.Result:
 		m.snapshot, m.failed, m.feedCount, m.refreshing = msg.Snapshot, msg.Failed, msg.Total, false
 		if msg.Failed < msg.Total {
 			m.cacheError = m.cachePath == "" || msg.CacheError != nil
 		}
-		m.reloadEntries(true)
+		m.reloadLists()
+		m.resetReading()
 	case browserResult:
 		m.openError = msg.err != nil
 	case tea.KeyMsg:
@@ -72,41 +121,54 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "q", "ctrl+c":
 			return m, tea.Quit
 		case "1", "2", "3", "4":
-			m.view = int(key[0] - '1')
-			m.reloadEntries(false)
+			m.tile = int(key[0] - '1')
+			m.detailOnly = false
+			m.resetReading()
 		case "tab", "shift+tab":
-			if m.inPapers() {
+			if m.tile == papersTile {
 				delta := feeds.PaperMode(1)
 				if key == "shift+tab" {
 					delta = -1
 				}
 				m.paperMode = (m.paperMode + delta + feeds.PaperModeCount) % feeds.PaperModeCount
-				m.reloadEntries(false)
+				m.resetReading()
+			}
+		case "left", "right":
+			if m.splitLayout() || m.detailOnly {
+				delta := 1
+				if key == "left" {
+					delta = -1
+				}
+				m.tab = (m.tab + delta + readingTabCount) % readingTabCount
+				m.resetReading()
 			}
 		case "up", "k":
 			m.move(-1)
 		case "down", "j":
 			m.move(1)
 		case "pgup":
-			m.scrollDetail(-m.panelHeight())
+			m.scrollDetail(-m.panelRows())
 		case "pgdown":
-			m.scrollDetail(m.panelHeight())
+			m.scrollDetail(m.panelRows())
 		case "enter":
-			if m.width < wideLayout && len(m.entries) > 0 {
+			if _, ok := m.current(); !m.splitLayout() && ok {
 				m.detailOnly = !m.detailOnly
-				m.scroll = 0
+				m.resetReading()
 			}
 		case "esc":
 			m.detailOnly = false
-			m.scroll = 0
+			m.resetReading()
+		case "s":
+			if m.tab == sourcesTab && (m.splitLayout() || m.detailOnly) {
+				m.nextSource()
+			}
 		case "l":
-			switch m.locale {
-			case "fr":
+			if m.locale == "fr" {
 				m.locale = "en"
-			default:
+			} else {
 				m.locale = "fr"
 			}
-			m.scroll = 0
+			m.resetReading()
 		case "r":
 			if !m.refreshing {
 				m.refreshing = true
@@ -122,27 +184,61 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m model) inPapers() bool {
-	return categories[m.view] == feeds.Papers
+func (m model) listIndex(tile int) int {
+	if tile == papersTile {
+		return papersTile + int(m.paperMode)
+	}
+	return tile
 }
 
-func (m *model) reloadEntries(keepSelection bool) {
-	current, ok := m.current()
-	m.selected, m.scroll = 0, 0
-	if m.inPapers() {
-		m.entries = m.snapshot.Papers(m.profile, m.paperMode)
-	} else {
-		m.entries = m.snapshot.Entries(m.profile, categories[m.view])
+func (m *model) reloadLists() {
+	m.lists[briefingTile].replace(m.snapshot.Briefing(m.profile))
+	m.lists[newsTile].replace(m.snapshot.Entries(m.profile, feeds.News))
+	m.lists[technologyTile].replace(m.snapshot.Entries(m.profile, feeds.Technology))
+	for mode := feeds.Recent; mode < feeds.PaperModeCount; mode++ {
+		m.lists[papersTile+int(mode)].replace(m.snapshot.Papers(m.profile, mode))
 	}
-	if keepSelection && ok {
-		for i, entry := range m.entries {
-			if entry.Key() == current.Key() {
-				m.selected = i
-				return
-			}
-		}
+}
+
+func (m model) current() (feeds.Entry, bool) {
+	return m.lists[m.listIndex(m.tile)].current()
+}
+
+func (m *model) resetReading() {
+	m.scroll, m.source = 0, 0
+}
+
+func (m *model) move(delta int) {
+	if !m.splitLayout() && m.detailOnly {
+		m.scrollDetail(delta)
+		return
 	}
-	m.detailOnly = false
+	list := &m.lists[m.listIndex(m.tile)]
+	if len(list.entries) > 0 {
+		list.selected = min(max(0, list.selected+delta), len(list.entries)-1)
+		list.offset = list.visibleOffset(m.listRows(m.tile))
+		m.resetReading()
+	}
+}
+
+func (m *model) scrollDetail(delta int) {
+	lines := m.detailLines(m.detailWidth())
+	m.scroll = min(max(0, m.scroll+delta), max(0, len(lines)-m.panelRows()))
+}
+
+func (m *model) nextSource() {
+	entry, ok := m.current()
+	if !ok {
+		return
+	}
+	links := sourceLinks(entry, languages[m.locale])
+	if len(links) == 0 {
+		return
+	}
+	m.source = (m.source + 1) % len(links)
+	width := m.detailWidth()
+	_, positions := m.sourceLines(entry, languages[m.locale], width)
+	m.scroll = positions[m.source] + len(wrap(feeds.SafeText(entry.Title), width)) + 1
 }
 
 func (m model) entryLink(key string) string {
@@ -151,6 +247,12 @@ func (m model) entryLink(key string) string {
 		return ""
 	}
 	if key == "o" {
+		if m.tab == sourcesTab && (m.splitLayout() || m.detailOnly) {
+			links := sourceLinks(entry, languages[m.locale])
+			if m.source < len(links) {
+				return links[m.source].url
+			}
+		}
 		return entry.URL
 	}
 	if entry.Paper == nil || entry.Paper.HuggingFace == nil {
@@ -169,29 +271,6 @@ func (m model) entryLink(key string) string {
 		return hf.URL
 	}
 	return ""
-}
-
-func (m model) current() (feeds.Entry, bool) {
-	if m.selected < len(m.entries) {
-		return m.entries[m.selected], true
-	}
-	return feeds.Entry{}, false
-}
-
-func (m *model) move(delta int) {
-	if m.width < wideLayout && m.detailOnly {
-		m.scrollDetail(delta)
-		return
-	}
-	if len(m.entries) > 0 {
-		m.selected = min(max(0, m.selected+delta), len(m.entries)-1)
-		m.scroll = 0
-	}
-}
-
-func (m *model) scrollDetail(delta int) {
-	lines := m.detailLines(m.detailWidth())
-	m.scroll = min(max(0, m.scroll+delta), max(0, len(lines)-m.panelHeight()))
 }
 
 func openURL(ctx context.Context, url string) error {

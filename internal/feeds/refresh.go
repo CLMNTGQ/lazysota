@@ -27,11 +27,12 @@ const (
 )
 
 type Item struct {
-	Title   string
-	Excerpt string
-	URL     string
-	Date    time.Time
-	Paper   *Paper `json:",omitempty"`
+	Title      string
+	Excerpt    string
+	URL        string
+	Date       time.Time
+	Paper      *Paper   `json:",omitempty"`
+	References []string `json:",omitempty"`
 }
 
 type Snapshot struct {
@@ -42,10 +43,11 @@ type Snapshot struct {
 
 type Entry struct {
 	Item
-	Source  Source
-	Sources []Source
-	Matches []string
-	score   int
+	Source   Source
+	Sources  []Source
+	Matches  []string
+	Coverage []Entry
+	score    int
 }
 
 type Result struct {
@@ -215,6 +217,9 @@ func parseFeed(body io.Reader, source Source) ([]Item, error) {
 			item.Date = *raw.PublishedParsed
 		} else if raw.UpdatedParsed != nil {
 			item.Date = *raw.UpdatedParsed
+		}
+		if source.Category != Papers {
+			item.References = articleLinks(link, raw.Description+"\n"+raw.Content)
 		}
 		if source.Category == Papers {
 			item.Paper = arxivMetadata(item, raw, source)

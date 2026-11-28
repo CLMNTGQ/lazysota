@@ -38,16 +38,31 @@ go install github.com/CLMNTGQ/lazysota@main
 lazysota
 ```
 
+## Dashboard
+
+The dashboard shows four independently navigable lists on the left and a reading pane on the right. Each list remembers its selection. Narrow terminals show one list at a time with a full-screen reading pane.
+
+| List | Content |
+| --- | --- |
+| Briefing | Up to four recent topics. Coverage can be grouped when outlets use the same specific title or link directly to a matching article or preprint. |
+| News | Recent headlines, with the publisher and date when there is room |
+| Technology | Updates from technical sources |
+| Papers | Research papers in the selected Recent, Trending, or For you view |
+
+The reading pane has three tabs. **TL;DR** shows short excerpts attributed to their sources. **Details** shows the full feed excerpt or abstract and available metadata. **Sources** provides links to the original coverage and, where available, the PDF, DOI, code, project, and discussion.
+
 ## Keyboard shortcuts
 
 | Key | Action |
 | --- | --- |
-| `1`–`4` | Open Briefing, News, Technology, or Papers |
+| `1`–`4` | Select the Briefing, News, Technology, or Papers list |
 | `Tab` / `Shift+Tab` | Cycle through Recent, Trending, and For you in Papers |
 | `↑` / `↓`, `k` / `j` | Move through items |
-| `Enter` | Open or close the detail view on a narrow terminal |
+| `←` / `→` | Switch between TL;DR, Details, and Sources |
+| `Enter` / `Esc` | Open or close the reading pane on a narrow terminal |
 | `Page Up` / `Page Down` | Scroll through the detail view |
-| `o` | Open the article or paper in your browser |
+| `s` | Select the next link in Sources |
+| `o` | Open the selected source link or the current article in your browser |
 | `c`, `p`, `d` | Open a paper’s code, project, or Hugging Face discussion or paper page when available |
 | `r` | Refresh the feeds |
 | `l` | Switch between English and French for the current session |
@@ -79,7 +94,7 @@ lazysota -topics "world models, AI evaluation, inference optimization"
 
 Set `LAZYSOTA_TOPICS` in your shell to reuse a topic list. A custom profile can set a `topics` array, and `-topics` overrides either setting. Topic matching runs locally. It matches whole words and phrases without case sensitivity.
 
-Paper details show the source of the abstract and author list, the latest known revision, and available links. arXiv entries are marked as preprints. Hugging Face votes indicate community attention. The briefing still presents source excerpts and links.
+Paper details show the source of the abstract and author list, the latest known revision, and available links. arXiv entries are marked as preprints. Hugging Face votes indicate community attention.
 
 ## Follow another field
 
@@ -101,6 +116,6 @@ Pass a JSON profile with `lazysota -profile path/to/profile.json`. Use one of th
 
 ## Roadmap
 
-- Group coverage of the same development and generate a cited synthesis across sources.
+- Add a cited synthesis across sources and surface related coverage.
 - Highlight what changed since the last visit.
 - Add community-maintained profiles and more interface languages.

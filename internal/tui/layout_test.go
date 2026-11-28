@@ -1,0 +1,112 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/CLMNTGQ/lazysota/internal/feeds"
+)
+
+func testDashboard() model {
+	news := feeds.Source{Name: "The News", Category: feeds.News, URL: "https://news.example/feed"}
+	technology := feeds.Source{Name: "Releases", Category: feeds.Technology, URL: "https://tech.example/feed"}
+	papers := feeds.Source{Name: "arXiv", Category: feeds.Papers, URL: "https://rss.arxiv.org/rss/cs.AI"}
+	var headlines []feeds.Item
+	for i := range 10 {
+		headlines = append(headlines, feeds.Item{
+			Title: fmt.Sprintf("Headline %d", i), Excerpt: "The first sentence. A second sentence. A third sentence.",
+			URL: fmt.Sprintf("https://news.example/%d", i),
+		})
+	}
+	m := model{
+		locale: "en", width: 122, height: 28,
+		profile: feeds.Profile{Name: "Test", Topics: []string{"world models"}, Sources: []feeds.Source{news, technology, papers}},
+		snapshot: feeds.Snapshot{BySource: map[string][]feeds.Item{
+			news.URL:       headlines,
+			technology.URL: {{Title: "New tool", URL: "https://tech.example/release"}},
+			papers.URL: {{
+				Title: "World models paper", URL: "https://arxiv.org/abs/2611.00001v2",
+				Excerpt: "World models matter. Previous approaches use more data. We show that fewer samples suffice. A fourth sentence.",
+			}},
+		}},
+	}
+	m.reloadLists()
+	return m
+}
+
+func press(m model, key tea.KeyMsg) model {
+	next, _ := m.Update(key)
+	return next.(model)
+}
+
+func digit(m model, r rune) model {
+	return press(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+}
+
+func TestDashboardKeepsTileSelectionsAndReadingTabs(t *testing.T) {
+	m := testDashboard()
+	m = digit(m, '2')
+	for range 5 {
+		m = press(m, tea.KeyMsg{Type: tea.KeyDown})
+	}
+	offset := m.lists[newsTile].offset
+	m = digit(digit(m, '3'), '2')
+	if entry, _ := m.current(); entry.Title != "Headline 5" || offset == 0 || m.lists[newsTile].offset != offset {
+		t.Fatalf("news selection was lost: %+v", m.lists[newsTile])
+	}
+
+	m = digit(m, '4')
+	view := ansi.Strip(m.View())
+	if !strings.Contains(view, "We show that fewer samples suffice.") || strings.Contains(view, "A fourth sentence.") {
+		t.Fatalf("TL;DR should surface an attributed result excerpt: %s", view)
+	}
+	m = press(m, tea.KeyMsg{Type: tea.KeyRight})
+	if !strings.Contains(ansi.Strip(m.View()), "A fourth sentence.") {
+		t.Fatal("Details should include the full abstract")
+	}
+	m = press(m, tea.KeyMsg{Type: tea.KeyRight})
+	m = digit(m, 's')
+	if link := m.entryLink("o"); link != "https://arxiv.org/pdf/2611.00001v2" {
+		t.Fatalf("wrong selected source: %s", link)
+	}
+	m = press(press(m, tea.KeyMsg{Type: tea.KeyTab}), tea.KeyMsg{Type: tea.KeyTab})
+	if m.paperMode != feeds.ForYou || m.tab != sourcesTab {
+		t.Fatal("paper sorting must stay independent of the reading tabs")
+	}
+}
+
+func TestDashboardFitsTerminalAndOpensCompactReading(t *testing.T) {
+	m := testDashboard()
+	for _, size := range [][2]int{{122, 28}, {90, 19}, {89, 24}, {110, 18}, {80, 22}, {25, 10}} {
+		m.width, m.height = size[0], size[1]
+		for _, locale := range []string{"en", "fr"} {
+			m.locale = locale
+			for _, reading := range []bool{false, true} {
+				m.detailOnly = reading
+				lines := strings.Split(m.View(), "\n")
+				if len(lines) != m.height {
+					t.Fatalf("%v %s layout has %d rows", size, locale, len(lines))
+				}
+				for _, line := range lines {
+					if ansi.StringWidth(line) > m.width {
+						t.Fatalf("%v %s layout overflow: %q", size, locale, line)
+					}
+				}
+			}
+		}
+	}
+
+	m.width, m.height, m.locale, m.detailOnly = 80, 22, "en", false
+	m = press(m, tea.KeyMsg{Type: tea.KeyEnter})
+	if !m.detailOnly || !strings.Contains(m.View(), "Source excerpt") {
+		t.Fatal("Enter must open the reading pane on a compact terminal")
+	}
+	m = press(m, tea.KeyMsg{Type: tea.KeyEsc})
+	if m.detailOnly {
+		t.Fatal("Esc must return to the compact list")
+	}
+}
