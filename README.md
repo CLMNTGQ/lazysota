@@ -12,18 +12,14 @@ Add the LazySOTA tap and install the formula. Homebrew builds LazySOTA from a pi
 
 ```sh
 brew tap clmntgq/lazysota https://github.com/CLMNTGQ/lazysota.git
-brew install clmntgq/lazysota/lazysota
+brew trust --tap https://github.com/CLMNTGQ/lazysota.git
+brew install lazysota
 lazysota
 ```
 
-The fully qualified install command lets Homebrew 6 trust this formula individually. To use the short command with Homebrew 6, trust the formula after adding the tap.
+Homebrew 6 requires explicit trust for this third-party tap. On Homebrew 5 and earlier, omit the `brew trust` command.
 
-```sh
-brew trust --formula clmntgq/lazysota/lazysota
-brew install lazysota
-```
-
-To upgrade, run `brew update` and then `brew upgrade clmntgq/lazysota/lazysota`.
+To upgrade, run `brew update` and then `brew upgrade lazysota`.
 
 ## Run from source
 
