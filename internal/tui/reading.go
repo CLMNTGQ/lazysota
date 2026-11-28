@@ -34,6 +34,10 @@ func (m model) detailLines(width int) []string {
 func summaryLines(entry feeds.Entry, words language, width int) []string {
 	var lines []string
 	add := func(text string) { lines = append(lines, wrap(text, width)...) }
+	if keywords := feeds.TLDRKeywords(entry); len(keywords) > 0 {
+		add(words.keywords + " · " + strings.Join(keywords, " · "))
+		lines = append(lines, "")
+	}
 	if len(entry.Matches) > 0 {
 		add(words.matches + " · " + feeds.SafeText(strings.Join(entry.Matches, ", ")))
 		lines = append(lines, "")

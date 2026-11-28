@@ -13,7 +13,7 @@ import (
 	"github.com/CLMNTGQ/lazysota/internal/tui"
 )
 
-const version = "0.4.1"
+const version = "0.4.2"
 
 func main() {
 	os.Exit(run())

@@ -19,6 +19,7 @@ type dailyPaper struct {
 		GithubRepo         string
 		ProjectPage        string
 		DiscussionID       string
+		AIKeywords         []string `json:"ai_keywords"`
 	}
 	Title       string
 	Summary     string
@@ -62,6 +63,7 @@ func parseDailyPapers(body io.Reader) ([]Item, error) {
 		item := Item{
 			Title: SafeText(raw.Title), Excerpt: SafeText(raw.Summary),
 			URL: paper.arxivURL(), Date: raw.PublishedAt, Paper: paper,
+			Keywords: cleanKeywords(raw.AIKeywords),
 		}
 		if item.Title == "" {
 			item.Title = SafeText(row.Title)

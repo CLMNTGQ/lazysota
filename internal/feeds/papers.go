@@ -185,6 +185,9 @@ func combinePaper(primary, extra Item) Item {
 	if extra.Paper != nil {
 		other := extra.Paper
 		compatible := version == otherVersion || otherVersion == 0
+		if len(primary.Keywords) == 0 && compatible {
+			primary.Keywords = extra.Keywords
+		}
 		if len(merged.Authors) == 0 && compatible {
 			merged.Authors, merged.AuthorsSource = other.Authors, other.AuthorsSource
 		}

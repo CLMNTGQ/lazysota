@@ -33,6 +33,7 @@ type Item struct {
 	Date       time.Time
 	Paper      *Paper   `json:",omitempty"`
 	References []string `json:",omitempty"`
+	Keywords   []string `json:",omitempty"`
 }
 
 type Snapshot struct {
@@ -228,6 +229,9 @@ func parseFeed(body io.Reader, source Source) ([]Item, error) {
 			} else if source == arxivAPI {
 				return nil, fmt.Errorf("arXiv returned an invalid paper entry")
 			}
+		}
+		if item.Paper == nil {
+			item.Keywords = cleanKeywords(raw.Categories)
 		}
 		items = append(items, item)
 	}

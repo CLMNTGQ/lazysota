@@ -52,7 +52,7 @@ The dashboard shows four independently navigable lists on the left and a reading
 | Technology | Updates from technical sources |
 | Papers | Research papers in the selected Recent, Trending, or For you view |
 
-The reading pane has three tabs. **TL;DR** shows short excerpts attributed to their sources. **Details** shows the full feed excerpt or abstract and available metadata. **Sources** provides links to the original coverage and, where available, the PDF, DOI, code, project, and discussion.
+The reading pane has three tabs. **TL;DR** shows up to six keywords above short excerpts attributed to their sources. It uses feed tags or Hugging Face keywords when available and extracts terms from the title and excerpt otherwise. **Details** shows the full feed excerpt or abstract and available metadata. **Sources** provides links to the original coverage and, where available, the PDF, DOI, code, project, and discussion.
 
 ## Keyboard shortcuts
 

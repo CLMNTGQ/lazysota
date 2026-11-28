@@ -38,6 +38,7 @@ type language struct {
 	authors       string
 	subjects      string
 	abstract      string
+	keywords      string
 	matches       string
 	hfFeatured    string
 	unread        string
@@ -85,6 +86,7 @@ var languages = map[string]language{
 		authors:       "Authors",
 		subjects:      "Categories",
 		abstract:      "Abstract",
+		keywords:      "Keywords",
 		matches:       "Matches",
 		hfFeatured:    "Featured on Hugging Face · %d votes",
 		unread:        "Unread",
@@ -168,6 +170,7 @@ var languages = map[string]language{
 		authors:       "Auteurs",
 		subjects:      "Catégories",
 		abstract:      "Résumé",
+		keywords:      "Mots-clés",
 		matches:       "Thèmes correspondants",
 		hfFeatured:    "Sélection Hugging Face · %d votes",
 		unread:        "Non lus",
