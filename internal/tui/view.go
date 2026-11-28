@@ -31,8 +31,12 @@ func (m model) View() string {
 	}
 
 	header := accent.Render("LazySOTA") + "  " + feeds.SafeText(m.profile.Name)
+	viewTitle := words.categories[m.view]
+	if m.inPapers() {
+		viewTitle = words.paperModes[m.paperMode]
+	}
 	if m.width < wideLayout {
-		header += "  /  " + words.categories[m.view]
+		header += "  /  " + viewTitle
 	}
 	status := m.status(words)
 	help := words.help
@@ -43,7 +47,7 @@ func (m model) View() string {
 		detailWidth := m.width - viewsWidth - itemsWidth
 		content = lipgloss.JoinHorizontal(lipgloss.Top,
 			panel(words.views, m.viewLines(words, viewsWidth-4), viewsWidth, height),
-			panel(words.categories[m.view], m.itemLines(words, itemsWidth-4, height), itemsWidth, height),
+			panel(viewTitle, m.itemLines(words, itemsWidth-4, height), itemsWidth, height),
 			panel(words.details, m.visibleDetails(detailWidth-4, height), detailWidth, height),
 		)
 	} else if m.detailOnly {
@@ -53,6 +57,9 @@ func (m model) View() string {
 		content = panel(words.items, m.itemLines(words, m.width-4, height), m.width, height)
 	}
 
+	if m.inPapers() {
+		help = words.paperHelp + "  " + help
+	}
 	return strings.Join([]string{
 		ansi.Truncate(header, m.width, "…"),
 		muted.Render(ansi.Truncate(status, m.width, "…")),
@@ -70,7 +77,7 @@ func (m model) status(words language) string {
 		parts = append(parts, words.synced+" "+m.snapshot.LastSync.Local().Format("2006-01-02 15:04"))
 	}
 	if m.failed > 0 {
-		parts = append(parts, fmt.Sprintf(words.failed, m.failed, len(m.profile.Sources)))
+		parts = append(parts, fmt.Sprintf(words.failed, m.failed, m.feedCount))
 	}
 	if m.cacheError {
 		parts = append(parts, words.cacheError)
@@ -114,7 +121,12 @@ func (m model) viewLines(words language, width int) []string {
 
 func (m model) itemLines(words language, width, height int) []string {
 	if len(m.entries) == 0 {
-		return []string{ansi.Truncate(words.empty, width, "…")}
+		message := words.empty
+		if m.inPapers() && m.paperMode == feeds.ForYou && len(m.profile.Topics) == 0 {
+			message = words.noTopics
+		}
+		lines := wrap(message, width)
+		return lines[:min(height, len(lines))]
 	}
 	rows := max(1, height/2)
 	start := min(max(0, m.selected-rows/2), max(0, len(m.entries)-rows))
@@ -127,7 +139,12 @@ func (m model) itemLines(words language, width, height int) []string {
 			line = selected.Render(line)
 		}
 		source := "  " + feeds.SafeText(entry.Source.Name)
-		if !entry.Date.IsZero() {
+		switch {
+		case len(entry.Matches) > 0:
+			source = "  " + words.matches + " · " + strings.Join(entry.Matches, ", ")
+		case m.inPapers() && m.paperMode == feeds.Trending && entry.Paper != nil && entry.Paper.HuggingFace != nil:
+			source = "  " + fmt.Sprintf(words.hfFeatured, entry.Paper.HuggingFace.Votes)
+		case !entry.Date.IsZero():
 			source += " · " + entry.Date.Local().Format("2006-01-02")
 		}
 		lines = append(lines, line)
@@ -154,6 +171,9 @@ func (m model) detailLines(width int) []string {
 	for i, line := range lines {
 		lines[i] = heading.Render(line)
 	}
+	if entry.Paper != nil {
+		return append(lines, paperDetails(entry, words, width)...)
+	}
 	meta := feeds.SafeText(entry.Source.Name)
 	for i, category := range categories[1:] {
 		if category == entry.Source.Category {
@@ -170,6 +190,74 @@ func (m model) detailLines(width int) []string {
 	lines = append(lines, wrap(excerpt, width)...)
 	lines = append(lines, "")
 	lines = append(lines, wrap(feeds.SafeText(entry.URL), width)...)
+	return lines
+}
+
+func paperDetails(entry feeds.Entry, words language, width int) []string {
+	paper := entry.Paper
+	var lines []string
+	add := func(text string) { lines = append(lines, wrap(text, width)...) }
+	meta := []string{words.preprint}
+	if !entry.Date.IsZero() {
+		meta = append(meta, fmt.Sprintf(words.published, entry.Date.UTC().Format("2006-01-02")))
+	}
+	if paper.Version > 0 {
+		revision := fmt.Sprintf(words.revision, paper.Version)
+		if !paper.Updated.IsZero() && paper.Version > 1 {
+			revision += " · " + paper.Updated.UTC().Format("2006-01-02")
+		}
+		meta = append(meta, revision)
+	}
+	add(strings.Join(meta, " · "))
+
+	sourceNames := make([]string, 0, len(entry.Sources))
+	for _, source := range entry.Sources {
+		sourceNames = append(sourceNames, feeds.SafeText(source.Name))
+	}
+	add(words.sources + " · " + strings.Join(sourceNames, ", "))
+	if len(entry.Matches) > 0 {
+		add(words.matches + " · " + feeds.SafeText(strings.Join(entry.Matches, ", ")))
+	}
+	if len(paper.Authors) > 0 {
+		add(words.authors + " · " + feeds.SafeText(paper.AuthorsSource))
+		add(feeds.SafeText(strings.Join(paper.Authors, ", ")))
+	}
+	if len(paper.Categories) > 0 {
+		add(words.subjects + " · " + feeds.SafeText(strings.Join(paper.Categories, ", ")))
+	}
+	if paper.DOI != "" {
+		add("DOI · " + feeds.SafeText(paper.DOI))
+	}
+	if hf := paper.HuggingFace; hf != nil {
+		add(fmt.Sprintf(words.hfFeatured, hf.Votes))
+		links := []string{words.hubLink}
+		if hf.Discussion != "" {
+			links[0] = words.discussionLink
+		}
+		if hf.Code != "" {
+			links = append(links, words.codeLink)
+		}
+		if hf.Project != "" {
+			links = append(links, words.projectLink)
+		}
+		add(strings.Join(links, "  ·  "))
+	}
+
+	excerpt := feeds.SafeText(entry.Excerpt)
+	lines = append(lines, "")
+	if excerpt == "" {
+		add(words.noExcerpt)
+	} else {
+		source := paper.AbstractSource
+		if source == "" {
+			source = entry.Source.Name
+		}
+		add(words.abstract + " · " + feeds.SafeText(source))
+		add(excerpt)
+	}
+	lines = append(lines, "")
+	add(feeds.SafeText(entry.URL))
+	add("PDF · " + feeds.SafeText(paper.PDF()))
 	return lines
 }
 

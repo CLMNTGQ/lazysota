@@ -4,7 +4,7 @@ LazySOTA is a keyboard-driven terminal app for keeping up with the state of the 
 
 ## Development preview
 
-The first version fetches RSS and Atom feeds, removes duplicate links, and shows recent items alongside source excerpts and links. It caches up to 60 recent items per source for offline reading. The interface defaults to English. Switch to French at launch or from inside the app. Titles and excerpts stay in the language of their source.
+LazySOTA combines RSS, Atom, and Hugging Face Daily Papers. It caches up to 60 recent items per source for offline reading. The AI profile backfills up to 30 arXiv papers on first launch and after gaps in successful RSS refreshes. The interface defaults to English. Switch to French at launch or from inside the app. Titles and excerpts stay in the language of their source.
 
 ## Install with Homebrew
 
@@ -43,10 +43,12 @@ lazysota
 | Key | Action |
 | --- | --- |
 | `1`–`4` | Open Briefing, News, Technology, or Papers |
+| `Tab` / `Shift+Tab` | Cycle through Recent, Trending, and For you in Papers |
 | `↑` / `↓`, `k` / `j` | Move through items |
 | `Enter` | Open or close the detail view on a narrow terminal |
 | `Page Up` / `Page Down` | Scroll through the detail view |
-| `o` | Open the source in your browser |
+| `o` | Open the article or paper in your browser |
+| `c`, `p`, `d` | Open a paper’s code, project, or Hugging Face discussion or paper page when available |
 | `r` | Refresh the feeds |
 | `l` | Switch between English and French for the current session |
 | `q` | Quit |
@@ -59,9 +61,25 @@ Use `lazysota -lang fr` to launch in French.
 | --- | --- |
 | News | [MIT Technology Review — Artificial Intelligence](https://www.technologyreview.com/topic/artificial-intelligence/) |
 | Technology | [Hugging Face Blog](https://huggingface.co/blog), [Simon Willison's AI posts](https://simonwillison.net/tags/ai/) |
-| Papers | [arXiv — Artificial Intelligence and Machine Learning](https://rss.arxiv.org/rss/cs.AI+cs.LG), [Journal of Machine Learning Research](https://www.jmlr.org/) |
+| Papers | [arXiv — Artificial Intelligence and Machine Learning](https://rss.arxiv.org/rss/cs.AI+cs.LG), [Journal of Machine Learning Research](https://www.jmlr.org/), [Hugging Face Daily Papers](https://huggingface.co/papers) |
 
-arXiv entries are preprints and may be awaiting peer review. The technology feeds include publisher announcements and independent commentary. The briefing presents recent items from these sources, using the text provided by each feed.
+## Follow research topics
+
+Press `4` to open Papers and `Tab` to switch views.
+
+| View | What it shows |
+| --- | --- |
+| Recent | Papers sorted by date, with arXiv revisions and Hugging Face coverage merged by arXiv ID |
+| Trending | Cached Hugging Face picks from the seven days ending with the latest available selection, ranked by votes |
+| For you | Papers matching your topics in the title or abstract. Title matches rank higher and each result shows the matching topics. |
+
+```sh
+lazysota -topics "world models, AI evaluation, inference optimization"
+```
+
+Set `LAZYSOTA_TOPICS` in your shell to reuse a topic list. A custom profile can set a `topics` array, and `-topics` overrides either setting. Topic matching runs locally. It matches whole words and phrases without case sensitivity.
+
+Paper details show the source of the abstract and author list, the latest known revision, and available links. arXiv entries are marked as preprints. Hugging Face votes indicate community attention. The briefing still presents source excerpts and links.
 
 ## Follow another field
 
@@ -70,6 +88,7 @@ Pass a JSON profile with `lazysota -profile path/to/profile.json`. Use one of th
 ```json
 {
   "name": "AI research",
+  "topics": ["world models", "AI evaluation"],
   "sources": [
     {
       "name": "arXiv — Machine Learning",
@@ -83,5 +102,5 @@ Pass a JSON profile with `lazysota -profile path/to/profile.json`. Use one of th
 ## Roadmap
 
 - Group coverage of the same development and generate a cited synthesis across sources.
-- Highlight what changed since the last visit and let users follow topics.
+- Highlight what changed since the last visit.
 - Add community-maintained profiles and more interface languages.

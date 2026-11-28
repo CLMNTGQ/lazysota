@@ -27,6 +27,8 @@ type model struct {
 	height     int
 	refreshing bool
 	failed     int
+	feedCount  int
+	paperMode  feeds.PaperMode
 	cacheError bool
 	openError  bool
 }
@@ -38,7 +40,7 @@ func New(ctx context.Context, profile feeds.Profile, locale string) tea.Model {
 		ctx: ctx, profile: profile, locale: locale, cachePath: path, snapshot: snapshot,
 		refreshing: true, cacheError: pathErr != nil || readErr != nil,
 	}
-	m.entries = snapshot.Entries(profile, categories[m.view])
+	m.reloadEntries(false)
 	return m
 }
 
@@ -58,21 +60,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.scroll = 0
 	case feeds.Result:
-		current, ok := m.current()
-		m.snapshot, m.failed, m.refreshing = msg.Snapshot, msg.Failed, false
-		if msg.Failed < len(m.profile.Sources) {
+		m.snapshot, m.failed, m.feedCount, m.refreshing = msg.Snapshot, msg.Failed, msg.Total, false
+		if msg.Failed < msg.Total {
 			m.cacheError = m.cachePath == "" || msg.CacheError != nil
 		}
-		m.entries = m.snapshot.Entries(m.profile, categories[m.view])
-		m.selected, m.scroll = 0, 0
-		if ok {
-			for i, entry := range m.entries {
-				if entry.URL == current.URL {
-					m.selected = i
-					break
-				}
-			}
-		}
+		m.reloadEntries(true)
 	case browserResult:
 		m.openError = msg.err != nil
 	case tea.KeyMsg:
@@ -81,8 +73,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case "1", "2", "3", "4":
 			m.view = int(key[0] - '1')
-			m.entries = m.snapshot.Entries(m.profile, categories[m.view])
-			m.selected, m.scroll, m.detailOnly = 0, 0, false
+			m.reloadEntries(false)
+		case "tab", "shift+tab":
+			if m.inPapers() {
+				delta := feeds.PaperMode(1)
+				if key == "shift+tab" {
+					delta = -1
+				}
+				m.paperMode = (m.paperMode + delta + feeds.PaperModeCount) % feeds.PaperModeCount
+				m.reloadEntries(false)
+			}
 		case "up", "k":
 			m.move(-1)
 		case "down", "j":
@@ -112,14 +112,63 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.refreshing = true
 				return m, m.refresh
 			}
-		case "o":
-			if entry, ok := m.current(); ok && feeds.ValidURL(entry.URL) {
+		case "o", "c", "p", "d":
+			if link := m.entryLink(key); feeds.ValidURL(link) {
 				m.openError = false
-				return m, func() tea.Msg { return browserResult{openURL(m.ctx, entry.URL)} }
+				return m, func() tea.Msg { return browserResult{openURL(m.ctx, link)} }
 			}
 		}
 	}
 	return m, nil
+}
+
+func (m model) inPapers() bool {
+	return categories[m.view] == feeds.Papers
+}
+
+func (m *model) reloadEntries(keepSelection bool) {
+	current, ok := m.current()
+	m.selected, m.scroll = 0, 0
+	if m.inPapers() {
+		m.entries = m.snapshot.Papers(m.profile, m.paperMode)
+	} else {
+		m.entries = m.snapshot.Entries(m.profile, categories[m.view])
+	}
+	if keepSelection && ok {
+		for i, entry := range m.entries {
+			if entry.Key() == current.Key() {
+				m.selected = i
+				return
+			}
+		}
+	}
+	m.detailOnly = false
+}
+
+func (m model) entryLink(key string) string {
+	entry, ok := m.current()
+	if !ok {
+		return ""
+	}
+	if key == "o" {
+		return entry.URL
+	}
+	if entry.Paper == nil || entry.Paper.HuggingFace == nil {
+		return ""
+	}
+	hf := entry.Paper.HuggingFace
+	switch key {
+	case "c":
+		return hf.Code
+	case "p":
+		return hf.Project
+	case "d":
+		if hf.Discussion != "" {
+			return hf.Discussion
+		}
+		return hf.URL
+	}
+	return ""
 }
 
 func (m model) current() (feeds.Entry, bool) {
