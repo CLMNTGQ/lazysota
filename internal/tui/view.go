@@ -56,11 +56,18 @@ func (m model) View() string {
 		help = words.paperHelp + "  " + help
 	}
 	return strings.Join([]string{
-		ansi.Truncate(header, m.width, "…"),
+		m.headerLine(header),
 		muted.Render(ansi.Truncate(m.status(words), m.width, "…")),
 		content,
 		muted.Render(ansi.Truncate(help, m.width, "…")),
 	}, "\n")
+}
+
+func (m model) headerLine(title string) string {
+	version := "v" + m.version
+	title = ansi.Truncate(title, m.width-len(version)-2, "…")
+	gap := m.width - ansi.StringWidth(title) - len(version)
+	return title + strings.Repeat(" ", gap) + muted.Render(version)
 }
 
 func (m model) framedDashboard(words language, width int) string {

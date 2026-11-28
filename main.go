@@ -13,7 +13,7 @@ import (
 	"github.com/CLMNTGQ/lazysota/internal/tui"
 )
 
-const version = "0.3.1"
+const version = "0.3.2"
 
 func main() {
 	os.Exit(run())
@@ -53,7 +53,7 @@ func run() int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	program := tea.NewProgram(tui.New(ctx, profile, locale), tea.WithAltScreen(), tea.WithContext(ctx))
+	program := tea.NewProgram(tui.New(ctx, profile, locale, version), tea.WithAltScreen(), tea.WithContext(ctx))
 	if _, err := program.Run(); err != nil && ctx.Err() == nil {
 		reportError(locale, "Could not start LazySOTA", "Impossible de lancer LazySOTA", err)
 		return 1

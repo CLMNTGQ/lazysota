@@ -64,6 +64,7 @@ type model struct {
 	snapshot   feeds.Snapshot
 	lists      [papersTile + int(feeds.PaperModeCount)]itemList
 	locale     string
+	version    string
 	tile       int
 	tab        int
 	scroll     int
@@ -79,11 +80,11 @@ type model struct {
 	openError  bool
 }
 
-func New(ctx context.Context, profile feeds.Profile, locale string) tea.Model {
+func New(ctx context.Context, profile feeds.Profile, locale, version string) tea.Model {
 	path, pathErr := feeds.CachePath(profile)
 	snapshot, readErr := feeds.LoadCache(path)
 	m := model{
-		ctx: ctx, profile: profile, locale: locale, cachePath: path, snapshot: snapshot,
+		ctx: ctx, profile: profile, locale: locale, version: version, cachePath: path, snapshot: snapshot,
 		refreshing: true, cacheError: pathErr != nil || readErr != nil,
 	}
 	m.reloadLists()

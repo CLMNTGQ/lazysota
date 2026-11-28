@@ -23,7 +23,7 @@ func testDashboard() model {
 		})
 	}
 	m := model{
-		locale: "en", width: 122, height: 28,
+		locale: "en", version: "0.3.2", width: 122, height: 28,
 		profile: feeds.Profile{Name: "Test", Topics: []string{"world models"}, Sources: []feeds.Source{news, technology, papers}},
 		snapshot: feeds.Snapshot{BySource: map[string][]feeds.Item{
 			news.URL:       headlines,
@@ -81,6 +81,7 @@ func TestDashboardKeepsTileSelectionsAndReadingTabs(t *testing.T) {
 
 func TestDashboardFitsTerminalAndOpensCompactReading(t *testing.T) {
 	m := testDashboard()
+	m.profile.Name = "A long profile name that should never hide the version"
 	for _, size := range [][2]int{{122, 28}, {80, 24}, {72, 19}, {71, 19}, {110, 18}, {60, 24}, {60, 14}, {25, 9}} {
 		m.width, m.height = size[0], size[1]
 		for _, locale := range []string{"en", "fr"} {
@@ -97,6 +98,9 @@ func TestDashboardFitsTerminalAndOpensCompactReading(t *testing.T) {
 					}
 				}
 				lines := strings.Split(view, "\n")
+				if !strings.HasSuffix(ansi.Strip(lines[0]), "v"+m.version) {
+					t.Fatalf("%v %s layout hides the version: %q", size, locale, lines[0])
+				}
 				if len(lines) != m.height {
 					t.Fatalf("%v %s layout has %d rows", size, locale, len(lines))
 				}
