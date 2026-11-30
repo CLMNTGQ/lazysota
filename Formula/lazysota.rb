@@ -1,9 +1,9 @@
 class Lazysota < Formula
   desc "Keyboard-driven terminal briefing for keeping up with AI and other fields"
   homepage "https://github.com/CLMNTGQ/lazysota"
-  url "https://github.com/CLMNTGQ/lazysota/archive/aef2689ea89fa1649e4f19192fe8a1f33342416e.tar.gz"
-  version "0.6.0"
-  sha256 "9c6a763fb3c3aeed8af4e725c967ccf016c4481601936cc160c208b64803b500"
+  url "https://github.com/CLMNTGQ/lazysota/archive/b3e4573b4e8bfa7c8e5f4bf4283a1cf74ff170b4.tar.gz"
+  version "0.6.1"
+  sha256 "c8880cae54db91448acb6cabddda6e5b41e6c1b9406a065546c6b061ac1f6b31"
 
   depends_on "go" => :build
   depends_on "poppler"
