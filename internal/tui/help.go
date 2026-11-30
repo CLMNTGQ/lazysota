@@ -9,7 +9,7 @@ import (
 
 func (m model) helpLines(words language) []string {
 	var lines []string
-	width := m.width - 4
+	width := m.helpWidth() - 4
 	for _, section := range words.shortcuts {
 		if len(lines) > 0 {
 			lines = append(lines, "")
@@ -29,24 +29,47 @@ func (m model) helpLines(words language) []string {
 	return lines
 }
 
-func (m model) helpPanel(words language) string {
+func (m model) helpWidth() int {
+	return min(m.width-4, max(52, min(84, m.width*2/3)))
+}
+
+func (m model) helpRows(lines []string) int {
+	return min(len(lines), max(1, m.panelRows()-2))
+}
+
+func (m model) helpOverlay(content string, words language) string {
 	lines := m.helpLines(words)
-	rows := m.panelRows()
+	rows, width := m.helpRows(lines), m.helpWidth()
 	start := min(m.helpOffset, max(0, len(lines)-rows))
 	end := min(start+rows, len(lines))
 	title := words.helpTitle
 	if len(lines) > rows {
 		numbered := fmt.Sprintf("%s · %d–%d/%d", title, start+1, end, len(lines))
-		if ansi.StringWidth(numbered) <= m.width-4 {
+		if ansi.StringWidth(numbered) <= width-4 {
 			title = numbered
 		}
 	}
-	return panel(title, lines[start:end], m.width, rows, true)
+	popup := panel(accent.Render(title), lines[start:end], width, rows, true)
+	background := strings.Split(content, "\n")
+	window := strings.Split(popup, "\n")
+	top, left := (len(background)-len(window))/2, (m.width-width)/2
+	right := left + width
+	for i, line := range window {
+		base := background[top+i]
+		prefix := ansi.Truncate(base, left, "")
+		suffix := ansi.TruncateLeft(base, right, "")
+		// A wide glyph cut by an edge leaves a blank cell, so the popup stays aligned.
+		before := strings.Repeat(" ", max(0, left-ansi.StringWidth(prefix)))
+		after := strings.Repeat(" ", max(0, ansi.StringWidth(base)-right-ansi.StringWidth(suffix)))
+		background[top+i] = prefix + "\x1b[0m" + before + line + "\x1b[0m" + after + suffix
+	}
+	return strings.Join(background, "\n")
 }
 
 func (m *model) navigateHelp(key string) {
-	rows := m.panelRows()
-	last := max(0, len(m.helpLines(languages[m.locale]))-rows)
+	lines := m.helpLines(languages[m.locale])
+	rows := m.helpRows(lines)
+	last := max(0, len(lines)-rows)
 	offset := min(m.helpOffset, last)
 	switch key {
 	case "esc", "?", "q":

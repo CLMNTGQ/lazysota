@@ -38,8 +38,6 @@ func (m model) View() string {
 	switch {
 	case m.editor != noEditor:
 		content, help = m.editorPanel(words), words.editorHelp
-	case m.helpOpen:
-		content, help = m.helpPanel(words), words.closeHelp
 	case m.sourceManager.mode != sourcesClosed:
 		content, help = m.sourceManagerPanel(words)
 	case m.splitLayout():
@@ -60,6 +58,9 @@ func (m model) View() string {
 
 	if m.tile == papersTile && m.filter != savedItems && m.editor == noEditor && !m.helpOpen && m.sourceManager.mode == sourcesClosed {
 		help += "  " + words.paperHelp
+	}
+	if m.helpOpen {
+		content, help = m.helpOverlay(content, words), words.closeHelp
 	}
 	return strings.Join([]string{
 		m.headerLine(header),

@@ -141,11 +141,12 @@ func TestShortcutMenuOpensScrollsAndReturnsToReading(t *testing.T) {
 	if !m.helpOpen || !strings.Contains(ansi.Strip(m.View()), "Keyboard shortcuts") {
 		t.Fatal("question mark must open the shortcut menu from compact reading")
 	}
-	for range 10 {
+	for range len(m.helpLines(languages["en"])) {
 		m = press(m, tea.KeyMsg{Type: tea.KeyPgDown})
 	}
 	bottom := m.helpOffset
-	if bottom != len(m.helpLines(languages["en"]))-m.panelRows() ||
+	lines := m.helpLines(languages["en"])
+	if bottom != len(lines)-m.helpRows(lines) ||
 		!strings.Contains(ansi.Strip(m.View()), "Ctrl+C") {
 		t.Fatal("paging down must stop at the last shortcuts")
 	}
@@ -166,5 +167,32 @@ func TestShortcutMenuOpensScrollsAndReturnsToReading(t *testing.T) {
 	m = press(m, tea.KeyMsg{Type: tea.KeyEsc})
 	if m.helpOpen || m.detailOnly {
 		t.Fatal("Escape must close the menu without opening an item")
+	}
+}
+
+func TestShortcutOverlayKeepsDashboardVisible(t *testing.T) {
+	m := testDashboard()
+	m.width, m.height = 130, 32
+	before := ansi.Strip(m.View())
+	menu := digit(m, '?')
+	rows := strings.Split(ansi.Strip(menu.View()), "\n")
+	if len(rows) != m.height || !strings.Contains(strings.Join(rows, "\n"), "1 Briefing") {
+		t.Fatal("the help overlay should keep the dashboard visible")
+	}
+	for _, row := range rows {
+		if ansi.StringWidth(row) > m.width {
+			t.Fatal("the overlay exceeds the terminal width")
+		}
+	}
+	for _, row := range rows {
+		if strings.Contains(row, "Keyboard shortcuts") {
+			left := (m.width - menu.helpWidth()) / 2
+			if ansi.StringWidth(strings.SplitN(row, "Keyboard shortcuts", 2)[0]) != left+2 {
+				t.Fatal("the shortcut popup is not horizontally centered")
+			}
+		}
+	}
+	if restored := ansi.Strip(digit(menu, '?').View()); restored != before {
+		t.Fatal("closing the overlay should restore the original view")
 	}
 }
